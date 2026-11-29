@@ -112,7 +112,7 @@
   function drawRight(d) {
     $('bk-count').textContent = d.chapters.length + (d.chapters.length === 1 ? ' chapter' : ' chapters');
     $('bk-rightbody').innerHTML = d.chapters.length ? d.chapters.map(function (c, i) {
-      return '<div class="bk-chap"><span class="idx">' + (i + 1) + '</span><div style="min-width:0"><a href="' + esc(c.edit) + '" dir="auto" style="font-weight:500">' + esc(c.title) + '</a><div class="muted">' + num(c.words) + ' words' + (c.source ? ' · from ' + esc(c.source) : '') + (c.gaps ? ' · <span class="pill warn">' + c.gaps + ' gaps</span>' : '') + '</div></div>' +
+      return '<div class="bk-chap"><span class="idx">' + (i + 1) + '</span><div style="min-width:0"><a href="' + esc(c.edit) + '" dir="auto" style="font-weight:500">' + esc(c.title) + '</a><div class="muted">' + num(c.words) + ' words' + (c.source ? ' · from ' + esc(c.source) : '') + (c.gaps ? ' · <span class="pill warn">' + c.gaps + (c.gaps === 1 ? ' gap' : ' gaps') + '</span>' : '') + '</div></div>' +
         '<span class="d-flex gap-1 align-items-center"><span class="bk-mv"><button data-move="up" data-id="' + c.id + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>▲</button><button data-move="down" data-id="' + c.id + '" aria-label="Move down"' + (i === d.chapters.length - 1 ? ' disabled' : '') + '>▼</button></span>' +
         '<button class="btn btn-sm btn-link text-danger p-0" data-remove="' + c.id + '" aria-label="Take out of the book" title="Take out of the book (the text stays in the Library)">✕</button></span></div>';
     }).join('') : '<div class="text-center text-muted py-4 small">No chapters yet. Save a draft from the chat and it appears here.</div>';
