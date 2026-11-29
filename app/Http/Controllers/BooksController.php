@@ -40,7 +40,7 @@ class BooksController extends Controller
         $source = $request->filled('source') ? Content::where('kind', 'post')->find((int) $request->query('source')) : null;
 
         return response()->json([
-            'book' => ['title' => $book->title],
+            'book' => ['title' => $book->title, 'subtitle' => $book->subtitle, 'author' => $book->author, 'intro' => $book->intro, 'about' => $book->about],
             'ai_ready' => (bool) AiKey::usable(),
             'style_available' => StyleContext::available(),
             'quick_prompts' => config('books.quick_prompts'),

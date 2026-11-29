@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BookChaptersController;
+use App\Http\Controllers\BookExportController;
 use App\Http\Controllers\BookRefineController;
 use App\Http\Controllers\BookRunsController;
 use App\Http\Controllers\BooksController;
@@ -111,6 +112,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::delete('settings/instructions/{instruction}', [StyleController::class, 'instructionDestroy'])->name('instructions.destroy');
     Route::get('books', [BooksController::class, 'index'])->name('books');
     Route::get('books/state', [BooksController::class, 'state'])->name('books.state');
+    Route::get('books/export/print', [BookExportController::class, 'print'])->name('books.print');
+    Route::get('books/export/epub', [BookExportController::class, 'epub'])->name('books.epub');
+    Route::get('books/export/docx', [BookExportController::class, 'docx'])->name('books.docx');
+    Route::put('books/details', [BookExportController::class, 'details'])->name('books.details');
     Route::post('books/chat', [BookRunsController::class, 'start'])->middleware('throttle:20,1')->name('books.chat');
     Route::post('books/runs/{run}/advance', [BookRunsController::class, 'advance'])->name('books.run.advance');
     Route::post('books/runs/{run}/continue', [BookRunsController::class, 'proceed'])->name('books.run.continue');

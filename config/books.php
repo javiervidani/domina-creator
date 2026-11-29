@@ -11,6 +11,11 @@ return [
     'max_source_words' => 1500, // longer than this is a lecture or podcast: a different flow, not built yet
     'history_pairs' => 3,       // earlier asks and drafts sent back to the AI so it can revise
     'daily_drafts' => 40,       // protects the creator's key
+    // Headings of the pages the platform adds around the chapters, in the book's language.
+    'labels' => [
+        'he' => ['contents' => 'תוכן העניינים', 'intro' => 'הקדמה', 'about' => 'על המחבר/ת'],
+        'en' => ['contents' => 'Contents', 'intro' => 'Introduction', 'about' => 'About the author'],
+    ],
     'quick_prompts' => [
         'Add a concrete example',
         'Add a short exercise the reader can try',

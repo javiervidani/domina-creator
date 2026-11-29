@@ -23,13 +23,18 @@
     clearTimeout(S.timer);
     var q = '?source=' + (S.source || '') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      S.d = d; if (S.mode === null) S.mode = d.mode; draw();
+      S.d = d; if (S.mode === null) { S.mode = d.mode; fillDetails(d.book); } draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
       var refining = d.runs.some(function (r) { return r.draft && r.draft.refinement && r.draft.refinement.status === 'pending'; });
       if (going.length || refining) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
     });
   }
 
+  function fillDetails(b) { ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { $('bk-d-' + k).value = b[k] || ''; }); }
+  $('bk-d-save').addEventListener('click', function () {
+    var body = {}; ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { body[k] = $('bk-d-' + k).value; });
+    api('PUT', urls.details, body).then(function (r) { $('bk-d-note').textContent = r.ok ? 'Saved.' : (r.message || 'Not saved.'); });
+  });
   function drawProgress(p) {
     $('bk-prog').innerHTML = '<div class="top"><strong>Minimum ' + p.min + ' pages</strong><span><b>' + Math.round(p.pages) + '</b> of ' + p.min + '</span></div>' +
       '<div class="bk-track" role="progressbar" aria-label="Pages toward the minimum" aria-valuemin="0" aria-valuemax="' + p.min + '" aria-valuenow="' + Math.round(Math.min(p.pages, p.min)) + '"><div class="bk-fill' + (p.done ? ' done' : '') + '" style="width:' + p.percent + '%"></div></div>' +
@@ -98,6 +103,12 @@
     $('bk-chat').innerHTML = h; $('bk-chat').scrollTop = atEnd ? $('bk-chat').scrollHeight : keep;
     $('bk-send').disabled = !s || !d.ai_ready || s.flow.key !== 'short' || d.runs.some(function (r) { return r.status === 'running' || r.status === 'waiting'; });
   }
+  // Export: the same chapters as a print view (save as PDF), an EPUB and a Word file. Unfilled gaps are warned about first.
+  function drawExport(d) {
+    var gaps = d.chapters.reduce(function (n, c) { return n + c.gaps; }, 0), off = d.chapters.length ? '' : ' disabled';
+    $('bk-export').innerHTML = [['print', 'Print view'], ['epub', 'EPUB'], ['docx', 'Word']].map(function (f) {
+      return '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-export="' + f[0] + '" data-gaps="' + gaps + '"' + off + '>' + f[1] + '</button>'; }).join('');
+  }
   function drawRight(d) {
     $('bk-count').textContent = d.chapters.length + (d.chapters.length === 1 ? ' chapter' : ' chapters');
     $('bk-rightbody').innerHTML = d.chapters.length ? d.chapters.map(function (c, i) {
@@ -107,7 +118,7 @@
     }).join('') : '<div class="text-center text-muted py-4 small">No chapters yet. Save a draft from the chat and it appears here.</div>';
   }
   function draw() {
-    var d = S.d; drawProgress(d.progress); drawLeft(d); drawMode(d); drawChat(d); drawRight(d);
+    var d = S.d; drawExport(d); drawProgress(d.progress); drawLeft(d); drawMode(d); drawChat(d); drawRight(d);
     $('bk-quick').innerHTML = ['Go deeper', 'Shorter', 'Add an example'].map(function (q) { return '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-prompt="' + q + '">' + q + '</button>'; }).join('');
     ['left', 'mid', 'right'].forEach(function (k) { $('bk-' + k).classList.toggle('show', k === S.tab); });
     Array.prototype.forEach.call($('bk-tabs').children, function (b) { b.setAttribute('aria-pressed', b.dataset.tab === S.tab); });
@@ -135,6 +146,7 @@
     else if (d.edit) { var id = +d.edit, m = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id; })[0]; if (S.edit[id] != null) { var ta0 = document.querySelector('[data-body="' + id + '"]'); var txt = ta0 ? ta0.value : S.edit[id]; delete S.edit[id]; api('PUT', urls.draft + '/' + id + '/body', { body: txt }).then(load); } else { S.edit[id] = m.body; drawChat(S.d); } }
     else if (d.save) { var id2 = +d.save, ta = document.querySelector('[data-body="' + id2 + '"]'), m2 = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id2; })[0];
       api('POST', urls.draft + '/' + id2 + '/save', { title: m2.title, body: ta ? ta.value : undefined }).then(function () { delete S.edit[id2]; load(); }); }
+    else if (d.export) { if (+d.gaps && !window.confirm(d.gaps + ' gap(s) for your own stories are still in the chapters and will appear in the file as [[like this]]. Export anyway?')) return; window.open(urls.exports + '/' + d.export, d.export === 'print' ? '_blank' : '_self'); }
     else if (d.move) { api('POST', urls.chapters + '/' + d.id + '/move', { direction: d.move }).then(load); }
     else if (d.remove) { if (window.confirm('Take this chapter out of the book? Its text stays in the Library.')) api('DELETE', urls.chapters + '/' + d.remove).then(load); }
   });

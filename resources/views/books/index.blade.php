@@ -2,10 +2,11 @@
 @section('title', 'Books')
 @section('content')
 {{-- One page, three parts: material and prompts (left), chat with the AI (middle), the book (right). Everything is filled by public/js/books.js from /books/state. --}}
-<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'chapters' => url('books/chapters')]) }}">
+<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'exports' => url('books/export'), 'details' => url('books/details'), 'chapters' => url('books/chapters')]) }}">
     <div class="bk-bar">
         <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span>
         <div class="bk-prog" id="bk-prog"></div>
+        <div class="d-flex gap-2 flex-wrap" id="bk-export"></div>
     </div>
     <div class="bk-tabs" id="bk-tabs">
         <button type="button" data-tab="left" aria-pressed="false">Material</button>
@@ -32,6 +33,18 @@
         <section class="bk-panel" id="bk-right" aria-label="The book">
             <div class="bk-ph"><h2>The book</h2><span class="muted" id="bk-count"></span></div>
             <div class="bk-pb" id="bk-rightbody"></div>
+            {{-- Static (not redrawn while a run is going), so what the creator types is never lost. Filled once from /books/state. --}}
+            <details class="bk-front px-3 pb-3 border-top pt-2">
+                <summary class="small fw-semibold">Front and back pages</summary>
+                <div class="d-grid gap-2 mt-2">
+                    <input id="bk-d-title" class="form-control form-control-sm" dir="auto" placeholder="Book title" maxlength="255" aria-label="Book title">
+                    <input id="bk-d-subtitle" class="form-control form-control-sm" dir="auto" placeholder="Subtitle (optional)" maxlength="255" aria-label="Subtitle">
+                    <input id="bk-d-author" class="form-control form-control-sm" dir="auto" placeholder="Author" maxlength="255" aria-label="Author">
+                    <textarea id="bk-d-intro" class="form-control form-control-sm" rows="4" dir="auto" placeholder="Introduction (optional). Separate paragraphs with a blank line." aria-label="Introduction"></textarea>
+                    <textarea id="bk-d-about" class="form-control form-control-sm" rows="3" dir="auto" placeholder="About the author (optional)" aria-label="About the author"></textarea>
+                    <div class="d-flex gap-2 align-items-center"><button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="bk-d-save">Save</button><span class="muted" id="bk-d-note"></span></div>
+                </div>
+            </details>
         </section>
     </div>
 </div>
