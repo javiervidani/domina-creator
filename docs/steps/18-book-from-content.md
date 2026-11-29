@@ -92,3 +92,11 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 - **Checked** on a local PostgreSQL 16 with fake AI answers: both the Plan and the Draft request receive the cleaned source and the rule; Book style off sends the source unchanged without the rule; the Check step reports leftovers.
 - **Not built:** a "Remove the hook" action for a paragraph already written (use Remove or Rewrite), and a separate setting for which devices to strip.
 
+## Built (2026-12-03): a refresh keeps everything (owner feedback)
+- **A refresh never calls the AI.** Runs, plans and drafts are stored in the database and the page only reads them back. The only things that start AI work are Send, Continue, Redo, Skip and the refine actions.
+- **The server reopens the post you last worked on** when the page loads without one (`/books/state`), so the chat and its drafts are there at once. Before this the page forgot which post was selected and looked empty.
+- **Typing is saved as it happens** (after a short pause, no AI involved): a hand edit goes to the draft (`PUT /books/drafts/{id}/body`), a plan edit to the run. A refresh in the middle of editing loses nothing.
+- **The browser remembers** (localStorage, this browser only, nothing sent anywhere): the tab, "In my style", the length, and an unsent message. Book style and Step by step or Auto were already remembered on the server.
+- Checked in a real browser: hand edit without Done editing, a typed message and the 5x choice survived two refreshes; the counts of drafts, runs and refinements in the database stayed the same and no AI-starting request was made.
+- **Not remembered:** the scroll position, and the search box text.
+

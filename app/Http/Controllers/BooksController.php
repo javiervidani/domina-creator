@@ -37,7 +37,9 @@ class BooksController extends Controller
     public function state(Request $request)
     {
         $book = self::book();
-        $source = $request->filled('source') ? Content::where('kind', 'post')->find((int) $request->query('source')) : null;
+        // No post asked for (a fresh load or a refresh): reopen the one worked on last, so the chat and its drafts are there at once.
+        $wanted = $request->filled('source') ? (int) $request->query('source') : (int) BookRun::where('book_id', $book->id)->latest('id')->value('source_content_id');
+        $source = $wanted ? Content::where('kind', 'post')->find($wanted) : null;
 
         return response()->json([
             'book' => ['title' => $book->title, 'subtitle' => $book->subtitle, 'author' => $book->author, 'intro' => $book->intro, 'about' => $book->about],

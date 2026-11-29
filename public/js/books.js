@@ -6,7 +6,11 @@
   if (!root) return;
   var urls = JSON.parse(root.dataset.urls), token = root.dataset.token;
   var $ = function (id) { return document.getElementById(id); };
-  var S = { source: null, style: true, times: 3, q: '', d: null, tab: 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [], strip: null };
+  // What the page remembers across a refresh (only in this browser, never sent anywhere): the post, the tab, the options, an unsent message.
+  var KEY = 'bk-page', mem = {};
+  try { mem = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { mem = {}; }
+  function remember(k, v) { mem[k] = v; try { window.localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* private window: the page still works */ } }
+  var S = { source: mem.source || null, style: mem.style !== false, times: mem.times || 3, q: '', d: null, tab: mem.tab || 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [], strip: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(n) { return Number(n).toLocaleString('en-US'); }
@@ -23,7 +27,9 @@
     clearTimeout(S.timer);
     var q = '?source=' + (S.source || '') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book); } draw();
+      S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book); if (mem.msg) $('bk-msg').value = mem.msg; }
+      if (d.source) { S.source = d.source.id; remember('source', S.source); } else if (S.source) { S.source = null; remember('source', null); }
+      draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
       var refining = d.runs.some(function (r) { return r.draft && r.draft.refinement && r.draft.refinement.status === 'pending'; });
       if (going.length || refining) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
@@ -131,7 +137,7 @@
     if (!text.trim() || !S.source) return;
     api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style, strip_social: S.strip, mode: S.mode, pauses: S.pauses }).then(function (r) {
       if (!r.ok) { window.alert(r.error || r.message || 'Could not send.'); return; }
-      $('bk-msg').value = ''; load();
+      $('bk-msg').value = ''; remember('msg', ''); load();
     });
   }
   function runAction(what, id) {
@@ -141,10 +147,10 @@
   }
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
-    if (d.tab) { S.tab = d.tab; draw(); toPanel(); }
+    if (d.tab) { S.tab = d.tab; remember('tab', S.tab); draw(); toPanel(); }
     else if (d.use) { S.source = +d.use; S.tab = 'mid'; load().then(toPanel); }
     else if (d.prompt !== undefined) { $('bk-msg').value = d.prompt; if (S.tab !== 'mid') { S.tab = 'mid'; draw(); } $('bk-msg').focus(); }
-    else if (d.times) { S.times = +d.times; draw(); }
+    else if (d.times) { S.times = +d.times; remember('times', S.times); draw(); }
     else if (d.run) { runAction(d.run, +d.id); }
     else if (d.edit) { var id = +d.edit, m = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id; })[0]; if (S.edit[id] != null) { var ta0 = document.querySelector('[data-body="' + id + '"]'); var txt = ta0 ? ta0.value : S.edit[id]; delete S.edit[id]; api('PUT', urls.draft + '/' + id + '/body', { body: txt }).then(load); } else { S.edit[id] = m.body; drawChat(S.d); } }
     else if (d.save) { var id2 = +d.save, ta = document.querySelector('[data-body="' + id2 + '"]'), m2 = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id2; })[0];
@@ -155,12 +161,20 @@
   });
   root.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.id === 'bk-style') { S.style = t.checked; drawChat(S.d); }
+    if (t.id === 'bk-style') { S.style = t.checked; remember('style', S.style); drawChat(S.d); }
     else if (t.id === 'bk-strip') { S.strip = t.checked; }
     else if (t.name === 'bk-mode') { S.mode = t.value; drawMode(S.d); drawChat(S.d); }
     else if (t.dataset.pause) { var i = S.pauses.indexOf(t.dataset.pause); if (t.checked && i < 0) S.pauses.push(t.dataset.pause); if (!t.checked && i >= 0) S.pauses.splice(i, 1); }
   });
-  root.addEventListener('input', function (e) { if (e.target.dataset.plan) S.plan[e.target.dataset.plan] = e.target.value; });
+  // Typing is saved as it happens, so a refresh loses nothing and no AI is called: hand edits go to the draft, plan edits to the run.
+  var timers = {};
+  function later(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 700); }
+  root.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.plan) { S.plan[t.dataset.plan] = t.value; later('plan' + t.dataset.plan, function () { api('PUT', runUrl(t.dataset.plan, 'plan'), { text: t.value }); }); }
+    else if (t.dataset.body) { S.edit[t.dataset.body] = t.value; later('body' + t.dataset.body, function () { api('PUT', urls.draft + '/' + t.dataset.body + '/body', { body: t.value }); }); }
+    else if (t.id === 'bk-msg') { remember('msg', t.value); }
+  });
   $('bk-send').addEventListener('click', function () { send($('bk-msg').value); });
   $('bk-msg').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('bk-msg').value); } });
   var qt; $('bk-q').addEventListener('input', function (e) { clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; load(); }, 300); });
