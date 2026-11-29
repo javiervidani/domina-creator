@@ -13,6 +13,8 @@ Who: **Owner** = needs you (server, accounts, live tests). **Claude** = code or 
 - [ ] Run `php artisan test` and Pint on a machine that can install the dev packages and paste the failures (never run so far).
 - [ ] Privacy page: review the draft and add your contact email.
 
+- [ ] Run `creators:check` on Plesk once and paste the table here (every creator should show their own schema and role, `ok`).
+
 ## 2. Accounts and approvals (Owner)
 - [ ] Meta approval so other creators can connect Instagram (today only your account works).
 - [ ] Google verification for YouTube so other creators can connect. Until then the sign-in expires about every 7 days (reconnect) and only listed test users can connect.

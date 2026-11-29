@@ -25,3 +25,10 @@ Work happens on Plesk, not on the owner's computer. Steps 1 to 4 are written and
 - Rotate the ops token (it was shared in chat). Set `APP_NAME=domina-creator` in the server `.env`.
 - `/ops/health` shows commit `unknown`: write the deployed commit id to `storage/app/deploy-commit` in the deploy step.
 - Decided: own tenancy class, plain Laravel auth (no package).
+
+## Checking the schemas (added 2026-11-30)
+- `/opt/plesk/php/8.3/bin/php artisan creators:check` is read-only. For every creator it shows the tenant status, their own schema, their own role, whether the app login can enter it (or `locked` when the workspace is in the 60 day wait), and whether all creator migrations ran. It also reports schemas that belong to no creator. It prints ids only. Exit code 1 means a problem.
+- The same check by hand, as the PostgreSQL superuser:
+  `select c.id, t.status, exists(select 1 from pg_namespace where nspname = 'creator_'||c.id) as schema, exists(select 1 from pg_roles where rolname = 'creator_'||c.id) as role from public.creators c left join public.tenants t on t.creator_id = c.id order by c.id;`
+  and for leftovers: `select nspname from pg_namespace where nspname like 'creator\_%' and substr(nspname, 9)::bigint not in (select id from public.creators);`
+
