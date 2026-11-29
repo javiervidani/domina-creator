@@ -28,6 +28,7 @@ class SuggestTextJob extends CreatorJob
 
     protected function work(): void
     {
+        @set_time_limit(180); // jobs sent with afterResponse() run in the web process, which has its own time limit
         $suggestion = AiSuggestion::find($this->suggestionId);
         $content = $suggestion ? Content::find($suggestion->content_id) : null;
         $key = $suggestion ? AiKey::where('provider', $suggestion->provider)->first() : null;

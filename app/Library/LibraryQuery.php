@@ -25,6 +25,9 @@ class LibraryQuery
         if (in_array($status, self::STATUSES, true)) {
             $q->where('status', $status);
         }
+        if (($f['view'] ?? '') === 'articles') {
+            $q->where('kind', 'article');
+        }
         if (($f['view'] ?? '') === 'voice') {
             $q->where('my_voice', true);
         }

@@ -26,7 +26,7 @@
 
 @if ($s && $s->status === 'pending')
     <div class="banner mt-3" id="ai-wait-{{ $target }}"><div>Asking the AI… This page updates by itself.
-        <div class="small text-muted">If it takes more than a minute, the queue worker may not be running.</div></div></div>
+        <div class="small text-muted">If it takes more than 3 minutes it is marked as failed and you can try again.</div></div></div>
     <script>
         (function () {
             var t = setInterval(function () {

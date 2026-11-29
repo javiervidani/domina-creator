@@ -14,11 +14,11 @@ class ChatClient extends AiClient
         parent::__construct($key, $model);
     }
 
-    protected function send(string $system, string $user): Response
+    protected function send(string $system, array $messages): Response
     {
         return Http::timeout(90)->withHeaders($this->headers($this->provider))->post(AiProviders::ALL[$this->provider]['chat'], [
             'model' => $this->model,
-            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+            'messages' => [['role' => 'system', 'content' => $system], ...$messages],
         ]);
     }
 

@@ -1,0 +1,21 @@
+<?php
+
+// Numbers and wording for the Books page. Change them here, not in the code that uses them.
+return [
+    'min_pages' => 45,          // the minimum the progress bar counts toward (chapters only)
+    'front_back_pages' => 7,    // title, copyright, contents, introduction, about the author, closing
+    'words_per_page' => 400,    // A4, 12 pt, 1.5 line spacing
+    'chapter_overhead_pages' => 0.5, // each chapter starts a new page and ends on a part page
+    'lengths' => [2, 3, 5],     // "about N times longer" choices
+    'chapter_words' => ['min' => 400, 'max' => 1500],
+    'max_source_words' => 1500, // longer than this is a lecture or podcast: a different flow, not built yet
+    'history_pairs' => 3,       // earlier asks and drafts sent back to the AI so it can revise
+    'daily_drafts' => 40,       // protects the creator's key
+    'quick_prompts' => [
+        'Add a concrete example',
+        'Add a short exercise the reader can try',
+        'Write a stronger opening paragraph',
+        'Simplify the language',
+        'End with a reflective question',
+    ],
+];

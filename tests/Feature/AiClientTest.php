@@ -42,4 +42,14 @@ class AiClientTest extends TestCase
         $this->assertSame(600, Prompts::maxLength(1000, null));
         $this->assertStringContainsString('at most 600 characters', Prompts::system('shorten', 600));
     }
+
+    public function test_a_conversation_sends_the_earlier_turns_back(): void
+    {
+        Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'revised']]]])]);
+
+        $out = AiClient::for('openai', 'k', 'm')->converse('sys', [['role' => 'user', 'content' => 'first'], ['role' => 'assistant', 'content' => 'draft'], ['role' => 'user', 'content' => 'shorter']]);
+
+        $this->assertSame('revised', $out);
+        Http::assertSent(fn ($r) => array_column($r['messages'], 'role') === ['system', 'user', 'assistant', 'user']);
+    }
 }

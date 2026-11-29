@@ -19,15 +19,22 @@ abstract class AiClient
         return $provider === 'claude' ? new AnthropicClient($key, $model) : new ChatClient($key, $model, $provider);
     }
 
-    abstract protected function send(string $system, string $user): Response;
+    /** @param array<array{role: string, content: string}> $messages alternating user and assistant, starting with user */
+    abstract protected function send(string $system, array $messages): Response;
 
     abstract protected function extract(Response $response): ?string;
 
     /** @throws AiException */
     public function complete(string $system, string $user): string
     {
+        return $this->converse($system, [['role' => 'user', 'content' => $user]]);
+    }
+
+    /** A conversation: earlier turns are sent back so the model can revise its own draft. @throws AiException */
+    public function converse(string $system, array $messages): string
+    {
         try {
-            $response = $this->send($system, $user);
+            $response = $this->send($system, $messages);
         } catch (Throwable) {
             throw new AiException('Could not reach the AI provider. Try again in a moment.');
         }

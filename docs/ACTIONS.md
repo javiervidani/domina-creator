@@ -3,7 +3,7 @@
 Who: **Owner** = needs you (server, accounts, live tests). **Claude** = code or docs I can do when you say. Tick as you go.
 
 ## 1. Server and settings (Owner)
-- [ ] Cron `schedule:run` every minute, and a queue worker running. Without them sync, publishing, AI, transcripts and picture copies wait.
+- [ ] Cron `schedule:run` every minute (scheduled syncs, refreshes, purges). A queue worker is only needed for jobs the scheduler queues (`accounts:sync-due`, token refresh); buttons on the pages (sync now, publish, AI, transcripts, Books) run right after the response without one.
 - [ ] `.env`: `APP_NAME=domina-creator`, `MAIL_*` (password reset, later notification emails), `PG_DUMP_BINARY` and `PG_RESTORE_BINARY` if not on the PATH.
 - [ ] Keep a safe copy of `APP_KEY` outside the server (encrypted data and backups cannot be read without it).
 - [ ] Rotate the ops token (it was shared in chat). Record the deployed commit so `/ops/health` stops saying `unknown`.
@@ -38,7 +38,8 @@ Who: **Owner** = needs you (server, accounts, live tests). **Claude** = code or 
 - [ ] Publishing to YouTube (update title or description of your own videos) and other networks.
 - [ ] Carousels: all pictures, not only the first.
 - [ ] Optional: S3-compatible storage for kept pictures, Google Drive or Box copies of backups.
-- [ ] **A book from the creator's content** (idea 2026-11-25, see `docs/steps/18-book-from-content.md`, concept only).
+- [ ] **Books, first flow built (2026-11-29): test it live.** Then, in order: export (print view, EPUB, Word), front and back pages, the lecture flow. See `docs/steps/18-book-from-content.md`.
+- [ ] ~~A book from the creator's content~~ (replaced by the line above) (idea 2026-11-25, see `docs/steps/18-book-from-content.md`, concept only).
 - [ ] Tag removal and a tag filter in the Library (offered earlier, not requested).
 
 ## 5. Rules to keep in mind

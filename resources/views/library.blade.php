@@ -29,6 +29,7 @@
         <a class="chip {{ ($f['view'] ?? '') === 'review' ? 'on' : '' }}" href="{{ route('library', ['view' => 'review']) }}">Needs review</a>
         <a class="chip {{ ($f['view'] ?? '') === 'drafts' ? 'on' : '' }}" href="{{ route('library', ['view' => 'drafts']) }}">Drafts @if ($draftCount > 0)<span class="badgex">{{ $draftCount }}</span>@endif</a>
         <a class="chip {{ ($f['view'] ?? '') === 'voice' ? 'on' : '' }}" href="{{ route('library', ['view' => 'voice']) }}">My voice @if ($voiceCount > 0)<span class="badgex">{{ $voiceCount }}</span>@endif</a>
+        <a class="chip {{ ($f['view'] ?? '') === 'articles' ? 'on' : '' }}" href="{{ route('library', ['view' => 'articles']) }}">Articles</a>
         <a class="chip" href="{{ route('library') }}">Clear</a>
     </div>
 </form>
@@ -75,6 +76,7 @@
                 <a class="row-link" href="{{ route('content.show', $item) }}">
                     <div class="t" dir="auto">{{ $item->title }} <span class="cid">{{ $item->platformId() }}</span>
                         @foreach ($item->tags as $tag)<span class="pill blue">{{ $tag->name }}</span> @endforeach
+                        @if ($item->kind === 'article')<span class="pill blue">Article</span>@endif
                         @if ($item->my_voice)<span class="pill good">My voice</span>@endif
                         @if ($item->transcripts_count)<span class="pill">Transcript</span>@endif</div>
                     @if ($snippet !== '')<div class="s" dir="auto">{{ \Illuminate\Support\Str::limit($snippet, 140) }}</div>@endif

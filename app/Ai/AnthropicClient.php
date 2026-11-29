@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\Http;
 
 class AnthropicClient extends AiClient
 {
-    protected function send(string $system, string $user): Response
+    protected function send(string $system, array $messages): Response
     {
         return Http::timeout(90)->withHeaders($this->headers('claude'))->post(AiProviders::ALL['claude']['chat'], [
             'model' => $this->model, 'max_tokens' => 2048, 'system' => $system,
-            'messages' => [['role' => 'user', 'content' => $user]],
+            'messages' => $messages,
         ]);
     }
 

@@ -20,6 +20,7 @@ class StyleGuideJob extends CreatorJob
 
     protected function work(): void
     {
+        @set_time_limit(180); // jobs sent with afterResponse() run in the web process, which has its own time limit
         $key = AiKey::usable();
         $posts = StyleContext::guidePosts();
         if (! $key || ! $posts) {

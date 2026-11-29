@@ -1,6 +1,6 @@
 # Step 18 (idea): a book from the creator's content
 
-**Status: concept only, written 2026-11-25 (owner idea), reshaped the same day by the owner's two guidelines below. Nothing built.** Speech to text is in the backlog meanwhile.
+**Status: the first flow (post to chapter) is built 2026-11-29 and checked on a local PostgreSQL 16 with a fake AI answer; not yet tried live. Everything else below is still concept.** Speech to text is in the backlog meanwhile.
 
 ## Owner guidelines (2026-11-25), they decide the order of the work
 1. **Bottom-up.** The creator develops **one post** into a chapter or article: extends it, goes deeper, saves it. After several articles they connect them into a book. So the unit is the article, and the book is built from finished articles.
@@ -53,3 +53,11 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 2. For print, an ebook, or a PDF to share?
 3. How much should AI write, and how much should stay the creator's own words?
 4. Is a first booklet from the 24 marked posts a good test, or wait for transcripts?
+
+## Built (2026-11-29): the first flow, post to chapter
+- **Books** tab: one page, three parts (`/books`). Left: the creator's posts (search, My voice first) with Use, prompts (five quick ones plus the saved instructions from Settings, My style), "In my style" and the length (2x, 3x, 5x). Middle: the chat. Right: the book, with the progress bar toward 45 pages (plus 7 front and back pages) and the chapters. On a phone the three parts are three tabs.
+- **Flow:** pick a post, send a request, the AI drafts a chapter (gaps for the creator's own stories are written `[[note]]` and shown highlighted), later requests revise that draft (the last 3 earlier drafts are sent back), **Save as chapter** (optionally after Edit text). A saved chapter is a Content with kind `article` and status `draft` (so the editor, History and Rewrite work on it, and the Library has an **Articles** filter), ordered in the book. Move up or down, or take it out of the book (the text stays in the Library). The source post is never touched.
+- **Flexible parts:** prompts are text files in `resources/prompts` (`rules.md`, `tasks/expand.md`) assembled in layers by `PromptBuilder` (rules, task, style, instruction); numbers and wording in `config/books.php`; `SourceProfile` and `Flows` choose the flow from the text (a text over 1,500 words is told it is a lecture and the lecture flow is not built); `AiClient::converse()` sends a whole conversation to Claude, OpenAI, Grok or Groq.
+- **Code:** `BooksController` (page, `/books/state`), `BookChatController`, `BookChaptersController`, `BookDraftJob`, `ChatContext`, `ChapterSaver`, `BookStats`, `public/js/books.js`, migration `2026_11_26_000001` (`contents.kind`, `books`, `book_chapters`, `book_drafts`).
+- **Found while testing:** jobs sent with `afterResponse()` run right after the response inside the web process, not on a queue worker, so none of the AI features need a worker. The server's PHP time limit applies: the jobs ask for 180 seconds, and a draft still pending after 4 minutes is shown as failed. Messages that said a worker was needed were corrected.
+- **Not built yet:** export (print view, EPUB, Word), front and back pages, the lecture flow (clean, outline, chapters), speech to text, AI help for the outline and transitions, several books, Develop-further from a saved chapter inside the chat.
