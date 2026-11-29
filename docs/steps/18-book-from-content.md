@@ -71,3 +71,11 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 - **Daily limit:** 40 AI calls a day (a draft or a plan each counts).
 - **Not built:** work on one paragraph (the Refine step), a task picker (Rewrite, Shorten, Continue, Fix grammar), a Mixed mode beyond "pause after", owner-editable flows and prompts, the lecture flow, export.
 
+## Built (2026-11-30): Refine a draft (control on the text)
+- In the draft card every **paragraph** has actions: **Expand, Shorten, Rewrite, Add an example, Remove**. Under the draft: **Continue writing** (one or two new paragraphs at the end) and **Fix grammar** (the whole text, nothing else changed). An optional **note** applies to the next AI change ("warmer, with a question").
+- The AI only proposes: the suggestion appears under its paragraph (or at the end) with **Apply** and **Discard**. The text changes on Apply, the text from before is kept, and **Undo last change** puts it back. **Remove** needs no AI and is undoable the same way. One change at a time; a saved chapter is not refined (edit it in the editor).
+- **Edit text** saves the creator's hand edits on the draft when they press **Done editing**, so the AI works on their version.
+- Code: `Refiner` (paragraph split, request, generate, apply, discard, undo), `RefineJob` (right after the response, like the other AI jobs), `BookRefineController`, six prompt files `resources/prompts/tasks/refine_*.md`, `public/js/books-refine.js`, migration `2026_11_30_000001` (`book_refinements`). Counts toward the daily 40 AI calls. A change pending for more than 4 minutes is shown as failed.
+- Checked on a local PostgreSQL 16 with fake AI answers and in a real browser: proposal changes nothing until Apply, Apply, Undo, Remove, Continue, a second change refused while one is pending, an AI failure (message, Discard), a saved draft refused, hand edit kept, Save as chapter, no JavaScript errors.
+- **Not built:** refining runs in the background with the page closed (this is interactive, it needs the page), selecting part of a paragraph, owner-editable prompts, the lecture flow, export.
+

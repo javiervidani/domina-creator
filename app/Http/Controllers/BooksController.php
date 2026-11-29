@@ -11,7 +11,9 @@ use App\Models\AiInstruction;
 use App\Models\AiKey;
 use App\Models\Book;
 use App\Models\BookChapter;
+use App\Books\Refiner;
 use App\Models\BookDraft;
+use App\Models\BookRefinement;
 use App\Models\BookRun;
 use App\Models\BookRunStep;
 use App\Models\Setting;
@@ -80,9 +82,20 @@ class BooksController extends Controller
                 'steps' => $steps->map(fn ($s) => ['key' => $s->key, 'label' => Flows::STEPS[$s->key]['label'], 'who' => Flows::STEPS[$s->key]['who'], 'skippable' => Flows::STEPS[$s->key]['skippable'],
                     'status' => $s->status, 'error' => $s->error,
                     'plan' => $s->key === 'plan' ? $s->output : null, 'check' => $s->key === 'check' && $s->output ? json_decode($s->output, true) : null]),
-                'draft' => $draft ? ['id' => $draft->id, 'status' => $draft->status, 'body' => $draft->body, 'style_note' => $draft->style_note, 'saved' => (bool) $draft->saved_content_id,
+                'draft' => $draft ? ['paragraphs' => $draft->body ? Refiner::paragraphs($draft->body) : [], 'refinement' => $this->refinement($draft), 'id' => $draft->id, 'status' => $draft->status, 'body' => $draft->body, 'style_note' => $draft->style_note, 'saved' => (bool) $draft->saved_content_id,
                     'gaps' => $draft->body ? count(PromptBuilder::gaps($draft->body)) : 0, 'words' => $draft->body ? SourceProfile::countWords($draft->body) : 0, 'title' => $source->title] : null];
         });
+    }
+
+    // The newest change to a draft that still matters: pending, waiting for apply or discard, failed, or the last applied one (to undo).
+    private function refinement(BookDraft $draft): ?array
+    {
+        // A request killed by the server's time limit never reports back: after 4 minutes a pending change counts as failed.
+        BookRefinement::where('draft_id', $draft->id)->where('status', 'pending')->where('created_at', '<', now()->subMinutes(4))->update(['status' => 'failed', 'error' => 'The AI took too long. Try again.']);
+        $r = BookRefinement::where('draft_id', $draft->id)->whereIn('status', ['pending', 'ready', 'failed', 'applied'])->latest('id')->first();
+
+        return $r ? ['id' => $r->id, 'action' => $r->action, 'paragraph' => $r->paragraph, 'status' => $r->status, 'replacement' => $r->replacement, 'error' => $r->error,
+            'old' => $r->paragraph !== null ? (Refiner::paragraphs((string) ($r->status === 'applied' ? $r->previous_body : $draft->body))[$r->paragraph] ?? null) : null] : null;
     }
 
     private function chapters(Book $book)

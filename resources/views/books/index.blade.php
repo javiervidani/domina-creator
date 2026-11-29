@@ -2,7 +2,7 @@
 @section('title', 'Books')
 @section('content')
 {{-- One page, three parts: material and prompts (left), chat with the AI (middle), the book (right). Everything is filled by public/js/books.js from /books/state. --}}
-<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'chapters' => url('books/chapters')]) }}">
+<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'chapters' => url('books/chapters')]) }}">
     <div class="bk-bar">
         <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span>
         <div class="bk-prog" id="bk-prog"></div>
@@ -36,4 +36,5 @@
     </div>
 </div>
 <script src="{{ asset('js/books.js') }}?v={{ filemtime(public_path('js/books.js')) }}"></script>
+<script src="{{ asset('js/books-refine.js') }}?v={{ filemtime(public_path('js/books-refine.js')) }}"></script>
 @endsection

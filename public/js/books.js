@@ -16,6 +16,7 @@
   }
   // The AI marks gaps for the creator's own stories as [[note]]; they are highlighted so none is missed.
   function marked(t) { return esc(t).replace(/\[\[(.+?)\]\]/gs, '<mark>[$1]</mark>'); }
+  window.Bk = { S: S, api: api, esc: esc, num: num, marked: marked, urls: urls, load: function () { return load(); } };
   function runUrl(id, what) { return urls.runs + '/' + id + '/' + what; }
 
   function load() {
@@ -24,7 +25,8 @@
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
       S.d = d; if (S.mode === null) S.mode = d.mode; draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
-      if (going.length) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
+      var refining = d.runs.some(function (r) { return r.draft && r.draft.refinement && r.draft.refinement.status === 'pending'; });
+      if (going.length || refining) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
     });
   }
 
@@ -55,9 +57,9 @@
   function draftCard(m) {
     var open = S.edit[m.id] != null;
     var head = '<div class="d-flex gap-2 align-items-center flex-wrap"><strong class="flex-grow-1" dir="auto">' + esc(m.title) + '</strong><span class="muted">' + num(m.words) + ' words</span>' + (m.gaps ? '<span class="pill warn">' + m.gaps + ' gap' + (m.gaps > 1 ? 's' : '') + ' for you</span>' : '') + '</div>';
-    var body = open ? '<textarea class="form-control my-2" rows="12" dir="auto" data-body="' + m.id + '">' + esc(S.edit[m.id]) + '</textarea>' : '<div class="body" dir="auto">' + marked(m.body) + '</div>';
+    var body = open ? '<textarea class="form-control my-2" rows="12" dir="auto" data-body="' + m.id + '">' + esc(S.edit[m.id]) + '</textarea>' : (m.saved ? '<div class="body" dir="auto">' + marked(m.body) + '</div>' : window.Bk.refine.body(m));
     var foot = m.saved ? '<span class="pill good">Saved as a chapter</span>' :
-      '<div class="d-flex gap-2 flex-wrap align-items-center"><button class="btn btn-primary btn-sm rounded-pill" data-save="' + m.id + '">Save as chapter</button><button class="btn btn-sm btn-outline-secondary rounded-pill" data-edit="' + m.id + '">' + (open ? 'Done editing' : 'Edit text') + '</button><span class="muted">Ask for changes below to revise it.</span></div>';
+      '<div class="d-flex gap-2 flex-wrap align-items-center"><button class="btn btn-primary btn-sm rounded-pill" data-save="' + m.id + '">Save as chapter</button><button class="btn btn-sm btn-outline-secondary rounded-pill" data-edit="' + m.id + '">' + (open ? 'Done editing' : 'Edit text') + '</button><span class="muted">Ask for changes below to revise it.</span></div>' + (open ? '' : window.Bk.refine.footer(m));
     return '<div class="bk-draft">' + head + body + foot + (m.style_note ? '<div class="muted mt-1">In my style: ' + esc(m.style_note) + '.</div>' : '') + '</div>';
   }
   var ICON = { done: '✓', running: '…', pending: '○', skipped: '–', failed: '✕' };
@@ -130,7 +132,7 @@
     else if (d.prompt !== undefined) { $('bk-msg').value = d.prompt; if (S.tab !== 'mid') { S.tab = 'mid'; draw(); } $('bk-msg').focus(); }
     else if (d.times) { S.times = +d.times; draw(); }
     else if (d.run) { runAction(d.run, +d.id); }
-    else if (d.edit) { var id = +d.edit, m = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id; })[0]; if (S.edit[id] != null) { delete S.edit[id]; } else { S.edit[id] = m.body; } drawChat(S.d); }
+    else if (d.edit) { var id = +d.edit, m = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id; })[0]; if (S.edit[id] != null) { var ta0 = document.querySelector('[data-body="' + id + '"]'); var txt = ta0 ? ta0.value : S.edit[id]; delete S.edit[id]; api('PUT', urls.draft + '/' + id + '/body', { body: txt }).then(load); } else { S.edit[id] = m.body; drawChat(S.d); } }
     else if (d.save) { var id2 = +d.save, ta = document.querySelector('[data-body="' + id2 + '"]'), m2 = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id2; })[0];
       api('POST', urls.draft + '/' + id2 + '/save', { title: m2.title, body: ta ? ta.value : undefined }).then(function () { delete S.edit[id2]; load(); }); }
     else if (d.move) { api('POST', urls.chapters + '/' + d.id + '/move', { direction: d.move }).then(load); }
