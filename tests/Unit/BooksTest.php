@@ -50,4 +50,13 @@ class BooksTest extends TestCase
         $this->assertLessThan(strpos($prompt, 'warm'), strpos($prompt, 'Short sentences.'));
         $this->assertSame(['one', 'two'], PromptBuilder::gaps('a [[one]] b [[two]] c'));
     }
+
+    public function test_the_book_style_rule_is_added_to_the_prompt_only_when_asked(): void
+    {
+        $on = app(PromptBuilder::class)->system('expand', ['target_words' => 500, 'social_rule' => config('books.social_rule')]);
+        $off = app(PromptBuilder::class)->system('expand', ['target_words' => 500, 'social_rule' => '']);
+
+        $this->assertStringContainsString('hook', $on);
+        $this->assertStringNotContainsString('hook', $off);
+    }
 }

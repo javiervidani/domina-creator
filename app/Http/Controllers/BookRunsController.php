@@ -22,7 +22,7 @@ class BookRunsController extends Controller
     public function start(Request $request, FlowRunner $runner)
     {
         $data = $request->validate(['source_id' => ['required', 'integer'], 'text' => ['required', 'string', 'max:800'], 'mode' => ['required', 'in:step,auto'],
-            'times' => ['required', 'integer', 'in:'.implode(',', config('books.lengths'))], 'style' => ['nullable', 'boolean'], 'pauses' => ['nullable', 'array']]);
+            'times' => ['required', 'integer', 'in:'.implode(',', config('books.lengths'))], 'style' => ['nullable', 'boolean'], 'strip_social' => ['nullable', 'boolean'], 'pauses' => ['nullable', 'array']]);
 
         $source = Content::where('kind', 'post')->find($data['source_id']);
         if (! $source) {
@@ -43,8 +43,9 @@ class BookRunsController extends Controller
         }
 
         Setting::putText('books_run_mode', $data['mode']); // remembered for next time
+        Setting::putText('books_strip_social', $request->boolean('strip_social') ? '1' : '0');
         $run = $runner->start(BooksController::book(), $source, ['mode' => $data['mode'], 'prompt' => $data['text'], 'times' => $data['times'],
-            'use_style' => $request->boolean('style') && StyleContext::available(),
+            'use_style' => $request->boolean('style') && StyleContext::available(), 'strip_social' => $request->boolean('strip_social'),
             'pauses' => array_values(array_intersect((array) ($data['pauses'] ?? []), array_keys(Flows::STEPS)))]);
         $this->go($request, $run);
 

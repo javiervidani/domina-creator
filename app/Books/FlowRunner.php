@@ -17,12 +17,12 @@ class FlowRunner
     public const LOCK_MINUTES = 5;
     public const MAX_ATTEMPTS = 2;
 
-    /** @param array{mode: string, pauses: array<string>, prompt: string, times: int, use_style: bool} $o */
+    /** @param array{mode: string, pauses: array<string>, prompt: string, times: int, use_style: bool, strip_social?: bool} $o */
     public function start(Book $book, Content $source, array $o): BookRun
     {
         $revise = BookDraft::where('book_id', $book->id)->where('source_content_id', $source->id)->where('status', 'ready')->exists();
         $run = BookRun::create(['book_id' => $book->id, 'source_content_id' => $source->id, 'mode' => $o['mode'], 'pauses' => implode(',', $o['pauses']),
-            'prompt' => $o['prompt'], 'times' => $o['times'], 'use_style' => $o['use_style']]);
+            'prompt' => $o['prompt'], 'times' => $o['times'], 'use_style' => $o['use_style'], 'strip_social' => $o['strip_social'] ?? true]);
         foreach (Flows::stepKeys(SourceProfile::of($source->master_text), $revise) as $i => $key) {
             BookRunStep::create(['run_id' => $run->id, 'position' => $i + 1, 'key' => $key]);
         }

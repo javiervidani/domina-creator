@@ -4,6 +4,7 @@ namespace App\Books\Steps;
 
 use App\Ai\AiClient;
 use App\Ai\PromptBuilder;
+use App\Books\SocialCleanup;
 use App\Models\AiKey;
 use App\Models\BookRun;
 use App\Models\BookRunStep;
@@ -20,8 +21,8 @@ class PlanStep extends Step
         $model = $key->default_model ?: AiProviders::ALL[$key->provider]['model'];
 
         $plan = AiClient::for($key->provider, $key->api_key, $model)->converse(
-            app(PromptBuilder::class)->system('plan', ['points' => 5]),
-            [['role' => 'user', 'content' => "Source post:\n<source>\n".$source->master_text."\n</source>\n\nRequest: ".$run->prompt]]);
+            app(PromptBuilder::class)->system('plan', ['points' => 5, 'social_rule' => $run->strip_social ? config('books.social_rule') : '']),
+            [['role' => 'user', 'content' => "Source post:\n<source>\n".($run->strip_social ? SocialCleanup::strip($source->master_text) : $source->master_text)."\n</source>\n\nRequest: ".$run->prompt]]);
 
         $step->update(['output' => $plan]);
     }

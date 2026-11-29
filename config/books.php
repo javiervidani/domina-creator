@@ -16,6 +16,10 @@ return [
         'he' => ['contents' => 'תוכן העניינים', 'intro' => 'הקדמה', 'about' => 'על המחבר/ת'],
         'en' => ['contents' => 'Contents', 'intro' => 'Introduction', 'about' => 'About the author'],
     ],
+    // Added to the Plan and Draft prompts when "Book style" is on (the default).
+    'social_rule' => "The source is a social media post, and a chapter in a book is read in a different way. Do not keep the post's hook (the opening line or question written to stop the scroll) as it is: turn it into a natural opening of the chapter, or leave it out. Do not keep hashtags, emojis, mentions or calls to action (like, share, comment, follow, 'write to me', 'link in bio'), and do not speak to 'followers' or 'the audience': speak to the reader of the book.",
+    // Phrases the Check step looks for in a draft, as signs the post's calls to action came through.
+    'cta_phrases' => ['link in bio', 'follow me', 'share this', 'in the comments', 'לינק בביו', 'שתפי', 'שתפו', 'כתבי לי בתגובות', 'כתבו לי בתגובות', 'עקבי אחריי', 'עקבו אחריי'],
     'quick_prompts' => [
         'Add a concrete example',
         'Add a short exercise the reader can try',

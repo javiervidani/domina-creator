@@ -3,6 +3,7 @@
 namespace App\Books;
 
 use App\Models\BookDraft;
+use App\Models\BookRun;
 use App\Models\BookRunStep;
 use App\Models\Content;
 
@@ -19,7 +20,7 @@ class ChatContext
 
         $messages = [];
         foreach ($earlier->concat([$current]) as $i => $draft) {
-            $messages[] = ['role' => 'user', 'content' => ($i === 0 ? "Source post:\n<source>\n".$source->master_text."\n</source>\n\nRequest: " : 'Request: ').$draft->prompt
+            $messages[] = ['role' => 'user', 'content' => ($i === 0 ? "Source post:\n<source>\n".(self::strip($current) ? SocialCleanup::strip($source->master_text) : $source->master_text)."\n</source>\n\nRequest: " : 'Request: ').$draft->prompt
                 .($draft->id === $current->id && ($plan = self::plan($current)) ? "\n\nApproved plan to follow:\n".$plan : '')];
             if ($draft->id !== $current->id) {
                 $messages[] = ['role' => 'assistant', 'content' => (string) $draft->body];
@@ -35,5 +36,11 @@ class ChatContext
         $step = $draft->run_id ? BookRunStep::where('run_id', $draft->run_id)->where('key', 'plan')->where('status', 'done')->first() : null;
 
         return $step && trim((string) $step->output) !== '' ? trim($step->output) : null;
+    }
+
+    // Book style (on unless the run says otherwise): the source is shown to the AI without hashtags, emojis and mentions.
+    private static function strip(BookDraft $draft): bool
+    {
+        return (bool) (($draft->run_id ? BookRun::find($draft->run_id)?->strip_social : null) ?? true);
     }
 }

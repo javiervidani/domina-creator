@@ -31,7 +31,7 @@ class DraftStep extends Step
         $target = BookStats::targetWords(SourceProfile::countWords($source->master_text), $run->times);
         try {
             $body = AiClient::for($draft->provider, $key->api_key, $draft->model)->converse(
-                app(PromptBuilder::class)->system('expand', ['target_words' => $target], $style), ChatContext::messages($draft, $source));
+                app(PromptBuilder::class)->system('expand', ['target_words' => $target, 'social_rule' => $run->strip_social ? config('books.social_rule') : ''], $style), ChatContext::messages($draft, $source));
         } catch (AiException $e) {
             $draft->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]);
             throw $e;

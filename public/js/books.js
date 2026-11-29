@@ -6,7 +6,7 @@
   if (!root) return;
   var urls = JSON.parse(root.dataset.urls), token = root.dataset.token;
   var $ = function (id) { return document.getElementById(id); };
-  var S = { source: null, style: true, times: 3, q: '', d: null, tab: 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [] };
+  var S = { source: null, style: true, times: 3, q: '', d: null, tab: 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [], strip: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(n) { return Number(n).toLocaleString('en-US'); }
@@ -23,7 +23,7 @@
     clearTimeout(S.timer);
     var q = '?source=' + (S.source || '') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      S.d = d; if (S.mode === null) { S.mode = d.mode; fillDetails(d.book); } draw();
+      S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book); } draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
       var refining = d.runs.some(function (r) { return r.draft && r.draft.refinement && r.draft.refinement.status === 'pending'; });
       if (going.length || refining) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
@@ -48,7 +48,7 @@
         '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-use="' + m.id + '">' + (on ? 'Using' : 'Use') + '</button></div>';
     }).join('') : '<div class="muted py-3">No posts found.</div>';
     h += '<div class="bk-sec">Prompts</div>' + d.quick_prompts.concat(d.saved_prompts.map(function (p) { return p.text; })).map(function (p) { return '<button class="bk-prompt" data-prompt="' + esc(p) + '">' + esc(p) + '</button>'; }).join('');
-    h += '<div class="bk-sec">Options</div><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="bk-style" ' + (S.style && d.style_available ? 'checked' : '') + (d.style_available ? '' : ' disabled') + '><label class="form-check-label" for="bk-style">In my style' +
+    h += '<div class="bk-sec">Options</div><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="bk-strip" ' + (S.strip ? 'checked' : '') + '><label class="form-check-label" for="bk-strip">Book style<div class="muted">Drop the post\'s hook, hashtags, emojis and calls to action.</div></label></div><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="bk-style" ' + (S.style && d.style_available ? 'checked' : '') + (d.style_available ? '' : ' disabled') + '><label class="form-check-label" for="bk-style">In my style' +
       (d.style_available ? '' : '<div class="muted">Mark posts as my voice first (Settings, My style).</div>') + '</label></div>' +
       '<div class="d-flex align-items-center gap-2"><span class="small">Length</span>' + d.lengths.map(function (n) { return '<button class="btn btn-sm rounded-pill ' + (n === S.times ? 'btn-primary' : 'btn-outline-secondary') + '" data-times="' + n + '">' + n + 'x</button>'; }).join('') + '<span class="muted">longer</span></div>';
     $('bk-leftbody').innerHTML = h;
@@ -74,6 +74,7 @@
     if (c.gaps) warn.push(c.gaps + ' gap' + (c.gaps > 1 ? 's' : '') + ' to fill');
     if (c.target && (c.words < c.target * 0.75 || c.words > c.target * 1.25)) warn.push(num(c.words) + ' words, the target was about ' + num(c.target));
     if (c.foreign && c.foreign.length) warn.push('foreign words: ' + c.foreign.join(', '));
+    if (c.social && c.social.length) warn.push('left from the post: ' + c.social.join(' '));
     return warn.length ? '<div class="small text-warning-emphasis">Check: ' + esc(warn.join(' · ')) + '</div>' : '<div class="small text-success">Check: length fits, no gaps, no foreign words.</div>';
   }
   function runCard(r) {
@@ -124,9 +125,11 @@
     Array.prototype.forEach.call($('bk-tabs').children, function (b) { b.setAttribute('aria-pressed', b.dataset.tab === S.tab); });
   }
 
+  // On a phone only one part shows at a time, so bring it to the top of the screen (below the sticky tabs).
+  function toPanel() { if (window.innerWidth <= 980) setTimeout(function () { $('bk-' + S.tab).scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50); }
   function send(text) {
     if (!text.trim() || !S.source) return;
-    api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style, mode: S.mode, pauses: S.pauses }).then(function (r) {
+    api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style, strip_social: S.strip, mode: S.mode, pauses: S.pauses }).then(function (r) {
       if (!r.ok) { window.alert(r.error || r.message || 'Could not send.'); return; }
       $('bk-msg').value = ''; load();
     });
@@ -138,8 +141,8 @@
   }
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
-    if (d.tab) { S.tab = d.tab; draw(); }
-    else if (d.use) { S.source = +d.use; S.tab = 'mid'; load(); }
+    if (d.tab) { S.tab = d.tab; draw(); toPanel(); }
+    else if (d.use) { S.source = +d.use; S.tab = 'mid'; load().then(toPanel); }
     else if (d.prompt !== undefined) { $('bk-msg').value = d.prompt; if (S.tab !== 'mid') { S.tab = 'mid'; draw(); } $('bk-msg').focus(); }
     else if (d.times) { S.times = +d.times; draw(); }
     else if (d.run) { runAction(d.run, +d.id); }
@@ -153,6 +156,7 @@
   root.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'bk-style') { S.style = t.checked; drawChat(S.d); }
+    else if (t.id === 'bk-strip') { S.strip = t.checked; }
     else if (t.name === 'bk-mode') { S.mode = t.value; drawMode(S.d); drawChat(S.d); }
     else if (t.dataset.pause) { var i = S.pauses.indexOf(t.dataset.pause); if (t.checked && i < 0) S.pauses.push(t.dataset.pause); if (!t.checked && i >= 0) S.pauses.splice(i, 1); }
   });

@@ -25,7 +25,7 @@
             <div class="bk-chat" id="bk-chat" aria-live="polite"></div>
             <div class="bk-composer">
                 <div class="bk-quick" id="bk-quick"></div>
-                <textarea id="bk-msg" rows="2" class="form-control" dir="auto" placeholder="Ask the AI, for example: go deeper on the second paragraph"></textarea>
+                <textarea id="bk-msg" rows="2" class="form-control" dir="auto" placeholder="Ask the AI, e.g. go deeper"></textarea>
                 <div class="d-flex gap-2 align-items-center"><span class="muted flex-grow-1">Nothing is saved until you press Save as chapter.</span>
                     <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" id="bk-send">Send</button></div>
             </div>

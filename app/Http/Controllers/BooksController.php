@@ -50,6 +50,7 @@ class BooksController extends Controller
             'source' => $source ? $this->source($source) : null,
             'runs' => $source ? $this->runs($book, $source) : [],
             'mode' => Setting::text('books_run_mode') ?: 'step',
+            'strip_social' => Setting::text('books_strip_social') !== '0',
             'flow_steps' => collect(Flows::STEPS)->map(fn ($s) => ['label' => $s['label'], 'who' => $s['who']]),
             'chapters' => $this->chapters($book),
             'progress' => BookStats::summary(BookStats::pages($this->chapters($book)->pluck('words'))),
