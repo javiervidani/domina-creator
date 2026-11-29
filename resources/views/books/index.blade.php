@@ -2,7 +2,7 @@
 @section('title', 'Books')
 @section('content')
 {{-- One page, three parts: material and prompts (left), chat with the AI (middle), the book (right). Everything is filled by public/js/books.js from /books/state. --}}
-<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'chapters' => url('books/chapters')]) }}">
+<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'chapters' => url('books/chapters')]) }}">
     <div class="bk-bar">
         <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span>
         <div class="bk-prog" id="bk-prog"></div>
@@ -19,7 +19,7 @@
             <div class="bk-pb" id="bk-leftbody"></div>
         </section>
         <section class="bk-panel show" id="bk-mid" aria-label="Chat with the AI">
-            <div class="bk-ph"><h2>Chat</h2><span class="muted">the AI suggests, you decide</span></div>
+            <div class="bk-ph flex-wrap"><h2>Chat</h2><span class="muted">the AI suggests, you decide</span><div class="ms-auto small d-flex gap-3 flex-wrap align-items-center" id="bk-mode"></div></div>
             <div class="bk-ctx" id="bk-ctx"></div>
             <div class="bk-chat" id="bk-chat" aria-live="polite"></div>
             <div class="bk-composer">

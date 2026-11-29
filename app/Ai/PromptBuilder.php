@@ -11,7 +11,7 @@ class PromptBuilder
     public const GAP_CLOSE = ']]';
 
     /** task => prompt file; the variables each file may use are listed in its own text */
-    public const TASKS = ['expand' => 'tasks/expand.md'];
+    public const TASKS = ['expand' => 'tasks/expand.md', 'plan' => 'tasks/plan.md'];
 
     /** @param array<string, string|int> $vars @param array{guide: ?string, examples: array<string>}|null $style */
     public function system(string $task, array $vars = [], ?array $style = null, ?string $instruction = null): string

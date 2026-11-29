@@ -12,6 +12,9 @@ use App\Models\AiKey;
 use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\BookDraft;
+use App\Models\BookRun;
+use App\Models\BookRunStep;
+use App\Models\Setting;
 use App\Models\Content;
 use Illuminate\Http\Request;
 
@@ -32,8 +35,6 @@ class BooksController extends Controller
     public function state(Request $request)
     {
         $book = self::book();
-        // A request killed by the server's time limit never reports back: after 4 minutes a pending draft counts as failed.
-        BookDraft::where('status', 'pending')->where('created_at', '<', now()->subMinutes(4))->update(['status' => 'failed', 'error' => 'The AI took too long. Try again.']);
         $source = $request->filled('source') ? Content::where('kind', 'post')->find((int) $request->query('source')) : null;
 
         return response()->json([
@@ -45,7 +46,9 @@ class BooksController extends Controller
             'saved_prompts' => AiInstruction::orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'text']),
             'materials' => $this->materials((string) $request->query('q', '')),
             'source' => $source ? $this->source($source) : null,
-            'messages' => $source ? $this->messages($book, $source) : [],
+            'runs' => $source ? $this->runs($book, $source) : [],
+            'mode' => Setting::text('books_run_mode') ?: 'step',
+            'flow_steps' => collect(Flows::STEPS)->map(fn ($s) => ['label' => $s['label'], 'who' => $s['who']]),
             'chapters' => $this->chapters($book),
             'progress' => BookStats::summary(BookStats::pages($this->chapters($book)->pluck('words'))),
         ]);
@@ -66,12 +69,20 @@ class BooksController extends Controller
         return ['id' => $c->id, 'cid' => $c->platformId(), 'title' => $c->title, 'words' => $profile->words, 'flow' => Flows::for($profile), 'opening' => Flows::opening($profile)];
     }
 
-    private function messages(Book $book, Content $source)
+    private function runs(Book $book, Content $source)
     {
-        return BookDraft::where('book_id', $book->id)->where('source_content_id', $source->id)->orderBy('id')->get()->map(fn ($d) => [
-            'id' => $d->id, 'prompt' => $d->prompt, 'status' => $d->status, 'body' => $d->body, 'error' => $d->error, 'times' => $d->times,
-            'style_note' => $d->style_note, 'gaps' => $d->body ? count(PromptBuilder::gaps($d->body)) : 0, 'saved' => (bool) $d->saved_content_id,
-            'title' => $source->title, 'words' => $d->body ? SourceProfile::countWords($d->body) : 0]);
+        // A request killed by the server's time limit never reports back: a step stuck for over 10 minutes is retried by the runner (flows:advance).
+        return BookRun::where('book_id', $book->id)->where('source_content_id', $source->id)->orderBy('id')->get()->map(function ($run) use ($source) {
+            $steps = BookRunStep::where('run_id', $run->id)->orderBy('position')->get();
+            $draft = BookDraft::where('run_id', $run->id)->where('status', '!=', 'failed')->latest('id')->first();
+
+            return ['id' => $run->id, 'prompt' => $run->prompt, 'times' => $run->times, 'mode' => $run->mode, 'status' => $run->status, 'error' => $run->error,
+                'steps' => $steps->map(fn ($s) => ['key' => $s->key, 'label' => Flows::STEPS[$s->key]['label'], 'who' => Flows::STEPS[$s->key]['who'], 'skippable' => Flows::STEPS[$s->key]['skippable'],
+                    'status' => $s->status, 'error' => $s->error,
+                    'plan' => $s->key === 'plan' ? $s->output : null, 'check' => $s->key === 'check' && $s->output ? json_decode($s->output, true) : null]),
+                'draft' => $draft ? ['id' => $draft->id, 'status' => $draft->status, 'body' => $draft->body, 'style_note' => $draft->style_note, 'saved' => (bool) $draft->saved_content_id,
+                    'gaps' => $draft->body ? count(PromptBuilder::gaps($draft->body)) : 0, 'words' => $draft->body ? SourceProfile::countWords($draft->body) : 0, 'title' => $source->title] : null];
+        });
     }
 
     private function chapters(Book $book)

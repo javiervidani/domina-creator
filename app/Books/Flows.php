@@ -2,14 +2,37 @@
 
 namespace App\Books;
 
+use App\Books\Steps\CheckStep;
+use App\Books\Steps\DraftStep;
+use App\Books\Steps\PlanStep;
+use App\Books\Steps\Step;
+
 // A flow is a list of steps picked from the source profile. Data, not code, so a new kind of source means a new entry.
 // Only the short-post flow exists; a long source is told so instead of being sent to the wrong prompt.
 class Flows
 {
     public const FLOWS = [
-        'short' => ['label' => 'Post to chapter', 'steps' => ['expand'], 'ready' => true],
+        'short' => ['label' => 'Post to chapter', 'steps' => ['plan', 'draft', 'check'], 'ready' => true],
         'long' => ['label' => 'Lecture to chapters', 'steps' => ['clean', 'outline', 'chapter'], 'ready' => false],
     ];
+
+    // Every step a flow can use: its label, who does it, and the class that runs it. Add a step here and in a flow above.
+    public const STEPS = [
+        'plan' => ['label' => 'Plan', 'who' => 'ai', 'class' => PlanStep::class, 'skippable' => true],
+        'draft' => ['label' => 'Draft', 'who' => 'ai', 'class' => DraftStep::class, 'skippable' => false],
+        'check' => ['label' => 'Check', 'who' => 'platform', 'class' => CheckStep::class, 'skippable' => false],
+    ];
+
+    /** A request that follows an earlier draft revises it, so the plan step is left out. @return array<string> */
+    public static function stepKeys(SourceProfile $profile, bool $revise): array
+    {
+        return array_values(array_filter(self::for($profile)['steps'], fn ($k) => ! ($revise && $k === 'plan')));
+    }
+
+    public static function handler(string $key): Step
+    {
+        return app(self::STEPS[$key]['class']);
+    }
 
     public static function for(SourceProfile $profile): array
     {

@@ -177,6 +177,12 @@ details > summary { cursor: pointer; list-style: none; }
 .bk-draft { border: 1px solid var(--blue-soft); background: var(--blue-tint); border-radius: 14px; padding: 10px 12px; }
 .bk-draft .body { white-space: pre-line; margin: 8px 0; }
 .bk-draft mark { background: var(--warn-soft); color: var(--warn); border-radius: 4px; padding: 0 3px; }
+.bk-run { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.bk-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.bk-step { display: inline-flex; gap: 5px; align-items: center; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 500; background: var(--line); color: var(--ink-3); }
+.bk-step.done { background: var(--good-soft); color: var(--good); }
+.bk-step.running { background: var(--blue-soft); color: var(--blue-ink); }
+.bk-step.failed { background: var(--bad-soft); color: var(--bad); }
 .bk-composer { border-top: 1px solid var(--line); padding: 10px 14px 12px; display: grid; gap: 8px; }
 .bk-quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .bk-chap { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }

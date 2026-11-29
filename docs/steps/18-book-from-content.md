@@ -1,6 +1,6 @@
 # Step 18 (idea): a book from the creator's content
 
-**Status: the first flow (post to chapter) is built 2026-11-29 and checked on a local PostgreSQL 16 with a fake AI answer; not yet tried live. Everything else below is still concept.** Speech to text is in the backlog meanwhile.
+**Status: the first flow (post to chapter) is built 2026-11-29, with a background flow runner added the same day, and checked on a local PostgreSQL 16 with a fake AI answer; not yet tried live. Everything else below is still concept.** Speech to text is in the backlog meanwhile.
 
 ## Owner guidelines (2026-11-25), they decide the order of the work
 1. **Bottom-up.** The creator develops **one post** into a chapter or article: extends it, goes deeper, saves it. After several articles they connect them into a book. So the unit is the article, and the book is built from finished articles.
@@ -61,3 +61,13 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 - **Code:** `BooksController` (page, `/books/state`), `BookChatController`, `BookChaptersController`, `BookDraftJob`, `ChatContext`, `ChapterSaver`, `BookStats`, `public/js/books.js`, migration `2026_11_26_000001` (`contents.kind`, `books`, `book_chapters`, `book_drafts`).
 - **Found while testing:** jobs sent with `afterResponse()` run right after the response inside the web process, not on a queue worker, so none of the AI features need a worker. The server's PHP time limit applies: the jobs ask for 180 seconds, and a draft still pending after 4 minutes is shown as failed. Messages that said a worker was needed were corrected.
 - **Not built yet:** export (print view, EPUB, Word), front and back pages, the lecture flow (clean, outline, chapters), speech to text, AI help for the outline and transitions, several books, Develop-further from a saved chapter inside the chat.
+
+## Built (2026-11-29, later): the flow runner (agile control, background)
+- **A run** is one pass of the flow over a post: steps **Plan** (AI), **Draft** (AI, follows the plan), **Check** (platform: gaps left, length against the target, foreign-language words; it warns, never changes the text). A request that follows an earlier draft revises it and leaves the plan out. Tables `book_runs`, `book_run_steps` (migration `2026_11_29_000001`), `book_drafts.run_id`.
+- **Modes:** the switch in the chat header. **Step by step** (default, remembered) stops after every step and waits for **Continue**; the plan can be edited first, and **Redo this step** and **Skip the plan** are available. **Auto** runs on its own, with optional "pause after: Plan, Draft". **Stop** works at any time and keeps what was done. The AI never saves a chapter: Save as chapter stays the creator's press.
+- **Background:** `FlowRunner` moves a run one step at a time under a lock. Three things drive it, and any one is enough: the open page (nudges every 2.5 seconds), `AdvanceRunJob` right after each request, and the scheduled command **`flows:advance` every minute**, which finishes any running run in every workspace with the page closed. It needs only the `schedule:run` cron, no queue worker. A step stuck "running" (a request killed by the time limit) is retried once, then failed.
+- **Flows as data:** `Flows::STEPS` and `Flows::FLOWS` list the steps and the flows; a step is a small class in `app/Books/Steps` (`PlanStep`, `DraftStep`, `CheckStep`). Prompt files: `resources/prompts/tasks/plan.md`, `expand.md`. A new step or flow means a class or a file and one entry, not a rewrite.
+- **Checked** on a local PostgreSQL 16 with fake AI answers: step mode pauses at each step and the edited plan reaches the draft request; auto runs through; auto with a pause; failure (key masked) then Redo completes; Stop is final and the background command leaves a stopped run alone; a locked run is left alone; a stuck step is retried; the background command finishes a run with no page open; skip the plan. A bug the test found: a new run's status was not loaded, so a run started from the page would not have been pushed (fixed).
+- **Daily limit:** 40 AI calls a day (a draft or a plan each counts).
+- **Not built:** work on one paragraph (the Refine step), a task picker (Rewrite, Shorten, Continue, Fix grammar), a Mixed mode beyond "pause after", owner-editable flows and prompts, the lecture flow, export.
+

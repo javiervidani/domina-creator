@@ -1,11 +1,12 @@
 // Books page. One state object comes from /books/state; every part of the page is drawn from it.
-// The AI answers in the background, so while a draft is pending the page asks again every few seconds.
+// A run (plan, draft, check) works in the background. While one is running the page nudges it every few seconds and redraws;
+// with the page closed the server's scheduler keeps it going.
 (function () {
   var root = document.getElementById('bk');
   if (!root) return;
   var urls = JSON.parse(root.dataset.urls), token = root.dataset.token;
   var $ = function (id) { return document.getElementById(id); };
-  var S = { source: null, style: true, times: 3, q: '', d: null, tab: 'mid', edit: {}, timer: null };
+  var S = { source: null, style: true, times: 3, q: '', d: null, tab: 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [] };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(n) { return Number(n).toLocaleString('en-US'); }
@@ -15,13 +16,15 @@
   }
   // The AI marks gaps for the creator's own stories as [[note]]; they are highlighted so none is missed.
   function marked(t) { return esc(t).replace(/\[\[(.+?)\]\]/gs, '<mark>[$1]</mark>'); }
+  function runUrl(id, what) { return urls.runs + '/' + id + '/' + what; }
 
   function load() {
     clearTimeout(S.timer);
     var q = '?source=' + (S.source || '') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      S.d = d; draw();
-      if (d.messages.some(function (m) { return m.status === 'pending'; })) S.timer = setTimeout(load, 2500);
+      S.d = d; if (S.mode === null) S.mode = d.mode; draw();
+      var going = d.runs.filter(function (r) { return r.status === 'running'; });
+      if (going.length) { going.forEach(function (r) { api('POST', runUrl(r.id, 'advance')); }); S.timer = setTimeout(load, 2500); }
     });
   }
 
@@ -43,6 +46,12 @@
       '<div class="d-flex align-items-center gap-2"><span class="small">Length</span>' + d.lengths.map(function (n) { return '<button class="btn btn-sm rounded-pill ' + (n === S.times ? 'btn-primary' : 'btn-outline-secondary') + '" data-times="' + n + '">' + n + 'x</button>'; }).join('') + '<span class="muted">longer</span></div>';
     $('bk-leftbody').innerHTML = h;
   }
+  // Step by step (stops after every step) or Auto (runs on its own); in Auto the creator can still ask for a pause after a step.
+  function drawMode(d) {
+    $('bk-mode').innerHTML = [['step', 'Step by step'], ['auto', 'Auto']].map(function (m) {
+      return '<label class="d-flex gap-1 align-items-center"><input type="radio" name="bk-mode" value="' + m[0] + '"' + (S.mode === m[0] ? ' checked' : '') + '> ' + m[1] + '</label>'; }).join('') +
+      (S.mode === 'auto' ? '<span class="muted">pause after:</span>' + ['plan', 'draft'].map(function (k) { return '<label class="d-flex gap-1 align-items-center"><input type="checkbox" data-pause="' + k + '"' + (S.pauses.indexOf(k) >= 0 ? ' checked' : '') + '> ' + d.flow_steps[k].label + '</label>'; }).join('') : '');
+  }
   function draftCard(m) {
     var open = S.edit[m.id] != null;
     var head = '<div class="d-flex gap-2 align-items-center flex-wrap"><strong class="flex-grow-1" dir="auto">' + esc(m.title) + '</strong><span class="muted">' + num(m.words) + ' words</span>' + (m.gaps ? '<span class="pill warn">' + m.gaps + ' gap' + (m.gaps > 1 ? 's' : '') + ' for you</span>' : '') + '</div>';
@@ -51,19 +60,41 @@
       '<div class="d-flex gap-2 flex-wrap align-items-center"><button class="btn btn-primary btn-sm rounded-pill" data-save="' + m.id + '">Save as chapter</button><button class="btn btn-sm btn-outline-secondary rounded-pill" data-edit="' + m.id + '">' + (open ? 'Done editing' : 'Edit text') + '</button><span class="muted">Ask for changes below to revise it.</span></div>';
     return '<div class="bk-draft">' + head + body + foot + (m.style_note ? '<div class="muted mt-1">In my style: ' + esc(m.style_note) + '.</div>' : '') + '</div>';
   }
+  var ICON = { done: '✓', running: '…', pending: '○', skipped: '–', failed: '✕' };
+  function checkLine(c) {
+    if (!c) return '';
+    var warn = [];
+    if (c.gaps) warn.push(c.gaps + ' gap' + (c.gaps > 1 ? 's' : '') + ' to fill');
+    if (c.target && (c.words < c.target * 0.75 || c.words > c.target * 1.25)) warn.push(num(c.words) + ' words, the target was about ' + num(c.target));
+    if (c.foreign && c.foreign.length) warn.push('foreign words: ' + c.foreign.join(', '));
+    return warn.length ? '<div class="small text-warning-emphasis">Check: ' + esc(warn.join(' · ')) + '</div>' : '<div class="small text-success">Check: length fits, no gaps, no foreign words.</div>';
+  }
+  function runCard(r) {
+    var steps = r.steps.map(function (s) {
+      return '<span class="bk-step ' + s.status + '" title="' + esc(s.who === 'ai' ? 'AI step' : 'Platform step') + '"><b>' + ICON[s.status] + '</b> ' + esc(s.label) + '</span>';
+    }).join('');
+    var h = '<div class="bk-run"><div class="bk-steps">' + steps + (r.status === 'running' || r.status === 'waiting' ? '<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-run="stop" data-id="' + r.id + '">Stop</button>' : '') + '</div>';
+    var plan = r.steps.filter(function (s) { return s.key === 'plan' && s.status === 'done'; })[0], draftPending = r.steps.some(function (s) { return s.key === 'draft' && s.status === 'pending'; });
+    if (plan && draftPending) {
+      h += '<div class="small muted mt-2">Plan: edit it if you like, the draft will follow it.</div><textarea class="form-control form-control-sm" rows="6" dir="auto" data-plan="' + r.id + '">' + esc(S.plan[r.id] != null ? S.plan[r.id] : plan.plan) + '</textarea>';
+    }
+    if (r.status === 'running') h += '<div class="small muted mt-2">Working in the background' + (r.steps.filter(function (s) { return s.status === 'running'; })[0] ? ' on ' + esc(r.steps.filter(function (s) { return s.status === 'running'; })[0].label) : '') + '. You can leave this page; it keeps going.</div>';
+    if (r.status === 'waiting') h += '<div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-sm rounded-pill" data-run="continue" data-id="' + r.id + '">Continue</button><button class="btn btn-sm btn-outline-secondary rounded-pill" data-run="redo" data-id="' + r.id + '">Redo this step</button>' +
+      (r.steps.some(function (s) { return s.status === 'pending' && s.skippable; }) ? '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-run="skip" data-id="' + r.id + '">Skip the plan</button>' : '') + '</div>';
+    if (r.status === 'failed') h += '<div class="mt-2"><span class="text-danger small">' + esc(r.error) + '</span> <button class="btn btn-sm btn-outline-secondary rounded-pill" data-run="redo" data-id="' + r.id + '">Try again</button></div>';
+    if (r.status === 'stopped') h += '<div class="small muted mt-2">Stopped. What was done is kept.</div>';
+    var check = r.steps.filter(function (s) { return s.key === 'check' && s.status === 'done'; })[0];
+    return h + (check ? checkLine(check.check) : '') + '</div>' + (r.draft && r.draft.status === 'ready' ? draftCard(r.draft) : '');
+  }
   function drawChat(d) {
     var s = d.source;
-    $('bk-ctx').innerHTML = s ? '<span class="bk-chip" dir="auto">Working on: ' + esc(s.title) + '</span><span class="bk-chip">' + (S.style && d.style_available ? 'My style on' : 'My style off') + '</span><span class="bk-chip">Length ' + S.times + 'x</span>' : '';
+    $('bk-ctx').innerHTML = s ? '<span class="bk-chip" dir="auto">Working on: ' + esc(s.title) + '</span><span class="bk-chip">' + (S.mode === 'auto' ? 'Auto' : 'Step by step') + '</span><span class="bk-chip">' + (S.style && d.style_available ? 'My style on' : 'My style off') + '</span><span class="bk-chip">Length ' + S.times + 'x</span>' : '';
     var h = !s ? '<div class="bk-sys">Pick a post on the left to start.</div>' : '<div class="bk-sys">' + esc(s.opening) + '</div>';
     if (!d.ai_ready) h += '<div class="bk-sys">Add an AI key in Settings to use the chat.</div>';
-    d.messages.forEach(function (m) {
-      h += '<div class="bk-me" dir="auto">' + esc(m.prompt) + '<div class="muted">about ' + m.times + 'x longer</div></div>';
-      if (m.status === 'pending') h += '<div class="bk-sys">The AI is writing… this updates by itself.</div>';
-      else if (m.status === 'failed') h += '<div class="bk-draft"><span class="text-danger">' + esc(m.error) + '</span> <button class="btn btn-sm btn-outline-secondary rounded-pill" data-retry="' + m.id + '">Try again</button></div>';
-      else h += draftCard(m);
-    });
-    $('bk-chat').innerHTML = h; $('bk-chat').scrollTop = $('bk-chat').scrollHeight;
-    $('bk-send').disabled = !s || !d.ai_ready || s.flow.key !== 'short';
+    d.runs.forEach(function (r) { h += '<div class="bk-me" dir="auto">' + esc(r.prompt) + '<div class="muted">about ' + r.times + 'x longer</div></div>' + runCard(r); });
+    var keep = $('bk-chat').scrollTop, atEnd = $('bk-chat').scrollHeight - keep - $('bk-chat').clientHeight < 80;
+    $('bk-chat').innerHTML = h; $('bk-chat').scrollTop = atEnd ? $('bk-chat').scrollHeight : keep;
+    $('bk-send').disabled = !s || !d.ai_ready || s.flow.key !== 'short' || d.runs.some(function (r) { return r.status === 'running' || r.status === 'waiting'; });
   }
   function drawRight(d) {
     $('bk-count').textContent = d.chapters.length + (d.chapters.length === 1 ? ' chapter' : ' chapters');
@@ -74,7 +105,7 @@
     }).join('') : '<div class="text-center text-muted py-4 small">No chapters yet. Save a draft from the chat and it appears here.</div>';
   }
   function draw() {
-    var d = S.d; drawProgress(d.progress); drawLeft(d); drawChat(d); drawRight(d);
+    var d = S.d; drawProgress(d.progress); drawLeft(d); drawMode(d); drawChat(d); drawRight(d);
     $('bk-quick').innerHTML = ['Go deeper', 'Shorter', 'Add an example'].map(function (q) { return '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-prompt="' + q + '">' + q + '</button>'; }).join('');
     ['left', 'mid', 'right'].forEach(function (k) { $('bk-' + k).classList.toggle('show', k === S.tab); });
     Array.prototype.forEach.call($('bk-tabs').children, function (b) { b.setAttribute('aria-pressed', b.dataset.tab === S.tab); });
@@ -82,10 +113,15 @@
 
   function send(text) {
     if (!text.trim() || !S.source) return;
-    api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style }).then(function (r) {
-      if (!r.ok) { alert(r.error || (r.message || 'Could not send.')); return; }
+    api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style, mode: S.mode, pauses: S.pauses }).then(function (r) {
+      if (!r.ok) { window.alert(r.error || r.message || 'Could not send.'); return; }
       $('bk-msg').value = ''; load();
     });
+  }
+  function runAction(what, id) {
+    var ta = document.querySelector('[data-plan="' + id + '"]'), edited = what === 'continue' && ta && S.d.runs.some(function (r) { return r.id === id; });
+    var go = function () { return api('POST', runUrl(id, what)).then(function () { delete S.plan[id]; load(); }); };
+    return edited ? api('PUT', runUrl(id, 'plan'), { text: ta.value }).then(go) : go();
   }
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
@@ -93,14 +129,20 @@
     else if (d.use) { S.source = +d.use; S.tab = 'mid'; load(); }
     else if (d.prompt !== undefined) { $('bk-msg').value = d.prompt; if (S.tab !== 'mid') { S.tab = 'mid'; draw(); } $('bk-msg').focus(); }
     else if (d.times) { S.times = +d.times; draw(); }
-    else if (d.edit) { var id = +d.edit, m = S.d.messages.filter(function (x) { return x.id === id; })[0]; if (S.edit[id] != null) { delete S.edit[id]; } else { S.edit[id] = m.body; } drawChat(S.d); }
-    else if (d.save) { var id2 = +d.save, ta = document.querySelector('[data-body="' + id2 + '"]'), m2 = S.d.messages.filter(function (x) { return x.id === id2; })[0];
+    else if (d.run) { runAction(d.run, +d.id); }
+    else if (d.edit) { var id = +d.edit, m = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id; })[0]; if (S.edit[id] != null) { delete S.edit[id]; } else { S.edit[id] = m.body; } drawChat(S.d); }
+    else if (d.save) { var id2 = +d.save, ta = document.querySelector('[data-body="' + id2 + '"]'), m2 = S.d.runs.map(function (r) { return r.draft; }).filter(function (x) { return x && x.id === id2; })[0];
       api('POST', urls.draft + '/' + id2 + '/save', { title: m2.title, body: ta ? ta.value : undefined }).then(function () { delete S.edit[id2]; load(); }); }
-    else if (d.retry) { var m3 = S.d.messages.filter(function (x) { return x.id === +d.retry; })[0]; send(m3.prompt); }
     else if (d.move) { api('POST', urls.chapters + '/' + d.id + '/move', { direction: d.move }).then(load); }
     else if (d.remove) { if (window.confirm('Take this chapter out of the book? Its text stays in the Library.')) api('DELETE', urls.chapters + '/' + d.remove).then(load); }
   });
-  root.addEventListener('change', function (e) { if (e.target.id === 'bk-style') { S.style = e.target.checked; drawChat(S.d); } });
+  root.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 'bk-style') { S.style = t.checked; drawChat(S.d); }
+    else if (t.name === 'bk-mode') { S.mode = t.value; drawMode(S.d); drawChat(S.d); }
+    else if (t.dataset.pause) { var i = S.pauses.indexOf(t.dataset.pause); if (t.checked && i < 0) S.pauses.push(t.dataset.pause); if (!t.checked && i >= 0) S.pauses.splice(i, 1); }
+  });
+  root.addEventListener('input', function (e) { if (e.target.dataset.plan) S.plan[e.target.dataset.plan] = e.target.value; });
   $('bk-send').addEventListener('click', function () { send($('bk-msg').value); });
   $('bk-msg').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('bk-msg').value); } });
   var qt; $('bk-q').addEventListener('input', function (e) { clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; load(); }, 300); });

@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Books\FlowRunner;
+use App\Models\AiKey;
+use App\Models\Book;
+use App\Models\BookRun;
+use App\Models\BookRunStep;
+use App\Models\Content;
+use App\Models\Creator;
+use App\Models\CreatorMember;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\CreatorDeletion;
+use App\Tenancy\Provisioner;
+use App\Tenancy\Tenancy;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+// PostgreSQL only. Fake AI answers only: no real key and no real post text. Makes its own creator and removes it.
+class FlowRunnerTest extends TestCase
+{
+    private Creator $creator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('PostgreSQL only.');
+        }
+        $user = User::create(['name' => 'Flow', 'email' => 'flow'.uniqid().'@example.test', 'password' => 'a-long-password']);
+        $this->creator = Creator::create(['name' => 'Flow']);
+        CreatorMember::create(['user_id' => $user->id, 'creator_id' => $this->creator->id]);
+        app(Provisioner::class)->provision($this->creator->id);
+        app(Tenancy::class)->run($this->creator->id, function () {
+            Book::create(['title' => 'Test']);
+            AiKey::create(['provider' => 'openai', 'api_key' => 'sk-fake', 'default_model' => 'm', 'enabled' => true, 'is_default' => true]);
+            foreach ([1, 2, 3] as $i) {
+                Content::create(['title' => "Post $i", 'master_text' => "Text of post $i"]);
+            }
+        });
+        Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'Chapter text [[a story]]']]]])]);
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::getDriverName() === 'pgsql' && isset($this->creator)) {
+            Tenant::where('creator_id', $this->creator->id)->update(['status' => 'pending_deletion', 'purge_at' => now()->subMinute()]);
+            app(CreatorDeletion::class)->purgeDue();
+        }
+        parent::tearDown();
+    }
+
+    private function in(callable $f)
+    {
+        return app(Tenancy::class)->run($this->creator->id, $f);
+    }
+
+    private function start(int $source, string $mode, array $pauses = []): BookRun
+    {
+        return $this->in(fn () => app(FlowRunner::class)->start(Book::first(), Content::find($source), ['mode' => $mode, 'pauses' => $pauses, 'prompt' => 'Develop it', 'times' => 3, 'use_style' => false]));
+    }
+
+    private function status(BookRun $run): string
+    {
+        return $this->in(fn () => BookRun::find($run->id)->status.':'.BookRunStep::where('run_id', $run->id)->orderBy('position')->pluck('status')->implode(','));
+    }
+
+    public function test_step_by_step_waits_after_every_step_and_auto_runs_through(): void
+    {
+        $runner = app(FlowRunner::class);
+        $step = $this->start(1, 'step');
+        $this->assertSame('running', $step->status);
+        $this->in(fn () => $runner->advanceAll($step));
+        $this->assertSame('waiting:done,pending,pending', $this->status($step));
+        $this->in(fn () => $runner->proceed($step->refresh()));
+        $this->in(fn () => $runner->advanceAll($step));
+        $this->assertSame('waiting:done,done,pending', $this->status($step));
+        $this->in(fn () => $runner->proceed($step->refresh()));
+        $this->in(fn () => $runner->advanceAll($step));
+        $this->assertSame('done:done,done,done', $this->status($step));
+
+        $auto = $this->start(2, 'auto');
+        $this->in(fn () => $runner->advanceAll($auto));
+        $this->assertSame('done:done,done,done', $this->status($auto));
+    }
+
+    public function test_auto_pauses_only_where_asked_and_stop_is_final(): void
+    {
+        $runner = app(FlowRunner::class);
+        $run = $this->start(3, 'auto', ['plan']);
+        $this->in(fn () => $runner->advanceAll($run));
+        $this->assertSame('waiting:done,pending,pending', $this->status($run));
+
+        $other = $this->start(1, 'auto');
+        $this->in(fn () => $runner->stop($other));
+        $this->in(fn () => $runner->advanceAll($other));
+        $this->assertSame('stopped:pending,pending,pending', $this->status($other));
+    }
+
+    public function test_a_failed_step_stops_the_run_and_redo_tries_it_again(): void
+    {
+        $runner = app(FlowRunner::class);
+        Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'bad']], 401)]);
+        $run = $this->start(1, 'auto');
+        $this->in(fn () => $runner->advanceAll($run));
+        $this->assertSame('failed:failed,pending,pending', $this->status($run));
+
+        app()->forgetInstance(\Illuminate\Http\Client\Factory::class);
+        \Illuminate\Support\Facades\Facade::clearResolvedInstance(\Illuminate\Http\Client\Factory::class);
+        Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'ok']]]])]);
+        $this->in(fn () => $runner->redo($run->refresh()));
+        $this->in(fn () => $runner->advanceAll($run));
+        $this->assertSame('done:done,done,done', $this->status($run));
+    }
+
+    public function test_a_run_held_by_another_runner_is_left_alone(): void
+    {
+        $run = $this->start(1, 'auto');
+        $this->in(fn () => BookRun::whereKey($run->id)->update(['locked_until' => now()->addMinutes(3)]));
+
+        $this->assertFalse($this->in(fn () => app(FlowRunner::class)->advance($run->refresh())));
+        $this->assertSame('running:pending,pending,pending', $this->status($run));
+    }
+}
