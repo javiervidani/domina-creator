@@ -23,6 +23,7 @@ Update this file at the end of every step. Mark a step Done only when it runs on
 | 15 | AI suggestions: rewrite and shorten per post (phase 2) | Built 2026-11-22; not yet tried live |
 | 16 | YouTube connection and transcripts (phase 2) | Built 2026-11-22 (connect, import, captions transcript); needs the Google setup and a live test |
 | 18 | A book from the creator's content | First flow (post to chapter) built 2026-11-29: Books page, chat, chapters, progress bar, and a background flow runner (plan, draft, check; Step by step or Auto; needs the cron); not yet tried live. Refine a draft (per paragraph and whole-text actions, Apply or Undo) built 2026-11-30. Export (print view, EPUB, Word) and the front and back pages built 2026-12-01 and checked locally; Use together (several posts into one chapter) built 2026-12-03; kinds of book (teaching guide, personal story) built 2026-12-04; prompt caching and a usage table built 2026-12-05; the lecture flow is not built |
+| 19 | Connect to TalkDeck (lesson maker) | Backlog, concept only (2026-12-05); nothing decided or built |
 | 17 | My style: own instruction and the creator's voice (phase 2) | Parts 1 and 2 built 2026-11-24 (instruction, my voice, style guide, examples); part 3 retrieval not built; not yet tried live |
 
 ## Done so far
