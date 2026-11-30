@@ -71,7 +71,7 @@ class BooksTest extends TestCase
         $this->assertStringContainsString('first person', $story);
         $this->assertStringContainsString('[[note on what to add]]', $story); // the gap marker is filled in
         $this->assertStringNotContainsString('Book type', $none);
-        $this->assertLessThan(strpos($story, 'Book type'), strpos($story, 'Task: develop')); // rules, task, then the kind of book
+        $this->assertLessThan(strpos($story, 'Task: develop'), strpos($story, 'Book type')); // rules, the kind of book, then the task (caching order)
     }
 
     public function test_each_kind_of_book_has_its_prompt_file_and_extra_refine_actions(): void
@@ -84,5 +84,21 @@ class BooksTest extends TestCase
                 $this->assertArrayHasKey('refine_'.$action, PromptBuilder::TASKS);
             }
         }
+    }
+
+    public function test_every_task_starts_with_the_same_text_so_the_provider_can_reuse_it(): void
+    {
+        $style = ['guide' => 'Short sentences. Warm.', 'examples' => ['Example one', 'Example two']];
+        $builder = app(PromptBuilder::class);
+        $plan = $builder->system('plan', ['points' => 5], $style, null, 'story');
+        $draft = $builder->system('expand', ['target_words' => 800], $style, null, 'story');
+        $refine = $builder->system('refine_rewrite', [], $style, null, 'story');
+
+        // Everything before the task is identical, so the cacheable start covers the rules, the kind and the whole style block.
+        $shared = substr($draft, 0, strpos($draft, 'Task: develop'));
+        $this->assertStringContainsString('<example 2>', $shared);
+        $this->assertStringStartsWith($shared, $plan);
+        $this->assertStringStartsWith($shared, $refine);
+        $this->assertNotSame($plan, $draft);
     }
 }

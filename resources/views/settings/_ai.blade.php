@@ -1,4 +1,4 @@
-<div class="small text-muted mb-3">Your own keys, for the AI suggestions that arrive in a later phase. A key is stored encrypted and shown only as its last four characters. It cannot be read back, only replaced, tested or removed.</div>
+<div class="small text-muted mb-3">Your own keys, used for Rewrite and Shorten, My style and Books. A key is stored encrypted and shown only as its last four characters. It cannot be read back, only replaced, tested or removed.</div>
 <div class="row g-3">
 @php($ordered = collect($providers)->sortBy(fn ($p, $id) => $keys->has($id) ? 0 : 1))
 @foreach ($ordered as $id => $p)
@@ -42,3 +42,16 @@
 @endforeach
 </div>
 <div class="small text-muted mt-2">The model list comes from the provider when you press Test key. Pick one, or type a name.</div>
+
+<h2 class="h6 mt-4">Use of your keys, last 7 days</h2>
+@if ($usage->isEmpty())
+    <div class="small text-muted">Nothing yet. Each AI call adds a row: calls and tokens only, never any text.</div>
+@else
+    <div class="table-responsive"><table class="table table-sm small align-middle mb-1">
+        <thead><tr><th>Day</th><th>Provider</th><th class="text-end">Calls</th><th class="text-end">Input tokens</th><th class="text-end">Cached</th><th class="text-end">Output tokens</th></tr></thead>
+        <tbody>@foreach ($usage as $u)
+            <tr><td>{{ $u->day }}</td><td>{{ $providers[$u->provider]['label'] ?? $u->provider }}<div class="text-muted">{{ $u->model }}</div></td><td class="text-end">{{ number_format($u->calls) }}</td>
+                <td class="text-end">{{ number_format($u->input_tokens) }}</td><td class="text-end">{{ $u->input_tokens ? round($u->cached_tokens / $u->input_tokens * 100) : 0 }}%</td><td class="text-end">{{ number_format($u->output_tokens) }}</td></tr>
+        @endforeach</tbody></table></div>
+    <div class="small text-muted">Cached is the share of the input the provider billed at its lower cached price. It only applies to requests whose first part (about 1,000 tokens or more) is identical to a recent one.</div>
+@endif

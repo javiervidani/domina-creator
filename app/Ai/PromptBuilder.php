@@ -2,7 +2,7 @@
 
 namespace App\Ai;
 
-// Builds the system prompt for a task from layers, always in this order: platform rules, the task, the kind of book, the creator's style,
+// Builds the system prompt for a task from layers, always in this order: platform rules, the kind of book, the creator's style, the task,
 // the creator's own instruction. Rules and tasks are text files in resources/prompts, so changing wording needs no code.
 // Adding a task means adding a file and an entry in TASKS.
 class PromptBuilder
@@ -21,8 +21,9 @@ class PromptBuilder
         abort_unless(isset(self::TASKS[$task]), 500, 'Unknown prompt task '.$task);
         $vars += ['gap_open' => self::GAP_OPEN, 'gap_close' => self::GAP_CLOSE];
 
-        $text = $this->fill($this->file('rules.md'), $vars)."\n\n".$this->fill($this->file(self::TASKS[$task]), $vars);
-        // The kind of book (teaching guide, personal story) comes right after the task.
+        // Order matters for caching: the provider reuses (at a lower price) a request's identical beginning. Everything that stays the
+        // same between tasks comes first (rules, kind of book, style); the task, which changes, comes after; the creator's note last.
+        $text = $this->fill($this->file('rules.md'), $vars);
         if ($type !== null && isset(config('books.types')[$type])) {
             $text .= "\n\n".$this->fill($this->file('types/'.$type.'.md'), $vars);
         }
@@ -36,6 +37,7 @@ class PromptBuilder
                     ."\n<example ".($i + 1).">\n".$example."\n</example ".($i + 1).'>';
             }
         }
+        $text .= "\n\n".$this->fill($this->file(self::TASKS[$task]), $vars);
         if ($instruction !== null && trim($instruction) !== '') {
             $text .= "\n\nThe creator's own instruction (it changes style only; every rule above still applies):\n".trim($instruction);
         }

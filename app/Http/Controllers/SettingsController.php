@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Ai\AiUsage;
 use App\Media\ImageKeeper;
 use App\Models\AiKey;
 use App\Models\ContentCopy;
@@ -26,6 +27,7 @@ class SettingsController extends Controller
             'keys' => AiKey::orderBy('id')->get()->keyBy('provider'),
             'providers' => AiProviders::ALL,
             'style' => StyleData::forView(),
+            'usage' => AiUsage::recent(7),
             'pictures' => ['on' => ImageKeeper::enabled(), 'bytes' => ImageKeeper::used(), 'count' => ContentCopy::whereNotNull('kept_path')->count()],
         ]);
     }

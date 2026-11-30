@@ -24,6 +24,11 @@ abstract class AiClient
 
     abstract protected function extract(Response $response): ?string;
 
+    abstract protected function provider(): string;
+
+    /** @return array{input: int, cached: int, output: int} tokens the provider reports; cached is the part billed at the cached price */
+    abstract public function usage(Response $response): array;
+
     /** @throws AiException */
     public function complete(string $system, string $user): string
     {
@@ -41,6 +46,7 @@ abstract class AiClient
         if (! $response->successful()) {
             throw new AiException($this->explain($response));
         }
+        AiUsage::record($this->provider(), $this->model, $this->usage($response));
         $text = trim((string) $this->extract($response));
         if ($text === '') {
             throw new AiException('The AI provider returned no text. Try again.');

@@ -52,4 +52,21 @@ class AiClientTest extends TestCase
         $this->assertSame('revised', $out);
         Http::assertSent(fn ($r) => array_column($r['messages'], 'role') === ['system', 'user', 'assistant', 'user']);
     }
+
+    public function test_cached_tokens_are_read_from_each_providers_answer_and_claude_gets_a_cache_marker(): void
+    {
+        Http::fake([
+            'api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'ok']]], 'usage' => ['prompt_tokens' => 1500, 'completion_tokens' => 200, 'prompt_tokens_details' => ['cached_tokens' => 1280]]]),
+            'api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => 'ok']], 'usage' => ['input_tokens' => 100, 'cache_read_input_tokens' => 1200, 'cache_creation_input_tokens' => 0, 'output_tokens' => 150]]),
+        ]);
+
+        $openai = new \App\Ai\ChatClient('k', 'm', 'openai');
+        $claude = new \App\Ai\AnthropicClient('k', 'm');
+        $answer = fn (array $json) => new \Illuminate\Http\Client\Response(new \GuzzleHttp\Psr7\Response(200, [], json_encode($json)));
+        $this->assertSame(['input' => 1500, 'cached' => 1280, 'output' => 200], $openai->usage($answer(['usage' => ['prompt_tokens' => 1500, 'completion_tokens' => 200, 'prompt_tokens_details' => ['cached_tokens' => 1280]]])));
+        $this->assertSame(['input' => 1300, 'cached' => 1200, 'output' => 150], $claude->usage($answer(['usage' => ['input_tokens' => 100, 'cache_read_input_tokens' => 1200, 'cache_creation_input_tokens' => 0, 'output_tokens' => 150]])));
+
+        $claude->complete('system text', 'hello');
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'anthropic') && ($r['system'][0]['cache_control']['type'] ?? null) === 'ephemeral' && $r['system'][0]['text'] === 'system text');
+    }
 }
