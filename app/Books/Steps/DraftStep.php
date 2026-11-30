@@ -11,6 +11,7 @@ use App\Books\ChatContext;
 use App\Books\SourceProfile;
 use App\Books\SourceSet;
 use App\Models\AiKey;
+use App\Models\Book;
 use App\Models\BookDraft;
 use App\Models\BookRun;
 use App\Models\BookRunStep;
@@ -33,7 +34,7 @@ class DraftStep extends Step
         $target = BookStats::targetWords(SourceProfile::countWords(SourceSet::text($ids, false)), $run->times);
         try {
             $body = AiClient::for($draft->provider, $key->api_key, $draft->model)->converse(
-                app(PromptBuilder::class)->system('expand', ['target_words' => $target, 'social_rule' => $run->strip_social ? config('books.social_rule') : '', 'join_rule' => SourceSet::rule($ids)], $style), ChatContext::messages($draft, $source));
+                app(PromptBuilder::class)->system('expand', ['target_words' => $target, 'social_rule' => $run->strip_social ? config('books.social_rule') : '', 'join_rule' => SourceSet::rule($ids)], $style, null, Book::typeOf($run->book_id)), ChatContext::messages($draft, $source));
         } catch (AiException $e) {
             $draft->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]);
             throw $e;

@@ -27,7 +27,7 @@
     clearTimeout(S.timer);
     var q = '?source=' + S.sources.join(',') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book); if (mem.msg) $('bk-msg').value = mem.msg; }
+      S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book, d.types); if (mem.msg) $('bk-msg').value = mem.msg; }
       if (d.source) { S.sources = d.source.ids; remember('sources', S.sources); } else if (S.sources.length) { S.sources = []; remember('sources', []); }
       draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
@@ -36,10 +36,16 @@
     });
   }
 
-  function fillDetails(b) { ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { $('bk-d-' + k).value = b[k] || ''; }); }
+  function fillDetails(b, types) {
+    ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { $('bk-d-' + k).value = b[k] || ''; });
+    $('bk-d-type').innerHTML = Object.keys(types).map(function (k) { return '<option value="' + k + '"' + (k === b.type ? ' selected' : '') + '>' + esc(types[k].label) + '</option>'; }).join('');
+    typeNote(types);
+  }
+  function typeNote(types) { var k = $('bk-d-type').value; $('bk-d-typenote').textContent = types[k] ? types[k].description + ' New requests follow this kind; drafts you already have stay as they are.' : ''; }
+  $('bk-d-type').addEventListener('change', function () { typeNote(S.d.types); });
   $('bk-d-save').addEventListener('click', function () {
-    var body = {}; ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { body[k] = $('bk-d-' + k).value; });
-    api('PUT', urls.details, body).then(function (r) { $('bk-d-note').textContent = r.ok ? 'Saved.' : (r.message || 'Not saved.'); });
+    var body = { type: $('bk-d-type').value }; ['title', 'subtitle', 'author', 'intro', 'about'].forEach(function (k) { body[k] = $('bk-d-' + k).value; });
+    api('PUT', urls.details, body).then(function (r) { $('bk-d-note').textContent = r.ok ? 'Saved.' : (r.message || 'Not saved.'); if (r.ok) load(); });
   });
   function drawProgress(p) {
     $('bk-prog').innerHTML = '<div class="top"><strong>Minimum ' + p.min + ' pages</strong><span><b>' + Math.round(p.pages) + '</b> of ' + p.min + '</span></div>' +

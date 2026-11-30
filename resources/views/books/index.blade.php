@@ -37,6 +37,8 @@
             <details class="bk-front px-3 pb-3 border-top pt-2">
                 <summary class="small fw-semibold">Front and back pages</summary>
                 <div class="d-grid gap-2 mt-2">
+                    <div><label class="small text-muted" for="bk-d-type">Kind of book</label><select id="bk-d-type" class="form-select form-select-sm" aria-label="Kind of book"></select>
+                        <div class="muted small text-muted mt-1" id="bk-d-typenote"></div></div>
                     <input id="bk-d-title" class="form-control form-control-sm" dir="auto" placeholder="Book title" maxlength="255" aria-label="Book title">
                     <input id="bk-d-subtitle" class="form-control form-control-sm" dir="auto" placeholder="Subtitle (optional)" maxlength="255" aria-label="Subtitle">
                     <input id="bk-d-author" class="form-control form-control-sm" dir="auto" placeholder="Author" maxlength="255" aria-label="Author">

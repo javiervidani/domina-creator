@@ -2,7 +2,7 @@
 
 namespace App\Ai;
 
-// Builds the system prompt for a task from layers, always in this order: platform rules, the task, the creator's style,
+// Builds the system prompt for a task from layers, always in this order: platform rules, the task, the kind of book, the creator's style,
 // the creator's own instruction. Rules and tasks are text files in resources/prompts, so changing wording needs no code.
 // Adding a task means adding a file and an entry in TASKS.
 class PromptBuilder
@@ -12,15 +12,20 @@ class PromptBuilder
 
     /** task => prompt file; the variables each file may use are listed in its own text */
     public const TASKS = ['expand' => 'tasks/expand.md', 'plan' => 'tasks/plan.md', 'refine_expand' => 'tasks/refine_expand.md', 'refine_shorten' => 'tasks/refine_shorten.md',
-        'refine_rewrite' => 'tasks/refine_rewrite.md', 'refine_example' => 'tasks/refine_example.md', 'refine_continue' => 'tasks/refine_continue.md', 'refine_grammar' => 'tasks/refine_grammar.md'];
+        'refine_rewrite' => 'tasks/refine_rewrite.md', 'refine_example' => 'tasks/refine_example.md', 'refine_continue' => 'tasks/refine_continue.md', 'refine_grammar' => 'tasks/refine_grammar.md',
+        'refine_exercise' => 'tasks/refine_exercise.md', 'refine_takeaway' => 'tasks/refine_takeaway.md', 'refine_reflection' => 'tasks/refine_reflection.md', 'refine_scene' => 'tasks/refine_scene.md'];
 
     /** @param array<string, string|int> $vars @param array{guide: ?string, examples: array<string>}|null $style */
-    public function system(string $task, array $vars = [], ?array $style = null, ?string $instruction = null): string
+    public function system(string $task, array $vars = [], ?array $style = null, ?string $instruction = null, ?string $type = null): string
     {
         abort_unless(isset(self::TASKS[$task]), 500, 'Unknown prompt task '.$task);
         $vars += ['gap_open' => self::GAP_OPEN, 'gap_close' => self::GAP_CLOSE];
 
         $text = $this->fill($this->file('rules.md'), $vars)."\n\n".$this->fill($this->file(self::TASKS[$task]), $vars);
+        // The kind of book (teaching guide, personal story) comes right after the task.
+        if ($type !== null && isset(config('books.types')[$type])) {
+            $text .= "\n\n".$this->fill($this->file('types/'.$type.'.md'), $vars);
+        }
         if ($style && ($style['guide'] || $style['examples'])) {
             $text .= "\n\nWrite the way this creator writes, not in a generic AI voice.";
             if ($style['guide']) {

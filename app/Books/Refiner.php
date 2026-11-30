@@ -7,6 +7,7 @@ use App\Ai\AiException;
 use App\Ai\PromptBuilder;
 use App\Ai\StyleContext;
 use App\Models\AiKey;
+use App\Models\Book;
 use App\Models\BookDraft;
 use App\Models\BookRefinement;
 use App\Models\Content;
@@ -19,7 +20,9 @@ class Refiner
 {
     /** action => [scope, uses the AI] */
     public const ACTIONS = ['expand' => ['paragraph', true], 'shorten' => ['paragraph', true], 'rewrite' => ['paragraph', true], 'example' => ['paragraph', true],
-        'remove' => ['paragraph', false], 'continue' => ['end', true], 'grammar' => ['whole', true]];
+        'remove' => ['paragraph', false], 'continue' => ['end', true], 'grammar' => ['whole', true],
+        // Added after a paragraph (shown for the kinds of book that use them, see config/books.php):
+        'exercise' => ['after', true], 'takeaway' => ['after', true], 'reflection' => ['after', true], 'scene' => ['after', true]];
 
     /** @return array<string> the paragraphs of a text, split on blank lines (the page uses the same list) */
     public static function paragraphs(string $body): array
@@ -37,10 +40,10 @@ class Refiner
         if (BookRefinement::where('draft_id', $draft->id)->where('status', 'pending')->exists()) {
             throw new RuntimeException('The AI is still working on the last change.');
         }
-        if ($scope === 'paragraph' && ($paragraph === null || ! isset(self::paragraphs((string) $draft->body)[$paragraph]))) {
+        if (in_array($scope, ['paragraph', 'after'], true) && ($paragraph === null || ! isset(self::paragraphs((string) $draft->body)[$paragraph]))) {
             throw new RuntimeException('Pick a paragraph.');
         }
-        $r = BookRefinement::create(['draft_id' => $draft->id, 'action' => $action, 'paragraph' => $scope === 'paragraph' ? $paragraph : null,
+        $r = BookRefinement::create(['draft_id' => $draft->id, 'action' => $action, 'paragraph' => in_array($scope, ['paragraph', 'after'], true) ? $paragraph : null,
             'instruction' => $instruction ? mb_substr($instruction, 0, 300) : null, 'status' => $ai ? 'pending' : 'ready']);
         if (! $ai) {
             $this->apply($r->refresh());
@@ -68,7 +71,7 @@ class Refiner
 
         try {
             $text = AiClient::for($draft->provider, $key->api_key, (string) $draft->model)->converse(
-                app(PromptBuilder::class)->system('refine_'.$r->action, [], $style), [['role' => 'user', 'content' => $message]]);
+                app(PromptBuilder::class)->system('refine_'.$r->action, [], $style, null, Book::typeOf($draft->book_id)), [['role' => 'user', 'content' => $message]]);
             $r->update(['status' => 'ready', 'replacement' => $text]);
         } catch (AiException $e) {
             $r->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]);
@@ -84,6 +87,7 @@ class Refiner
         match ($r->action) {
             'remove' => array_splice($p, (int) $r->paragraph, 1),
             'continue' => $p[] = trim((string) $r->replacement),
+            'exercise', 'takeaway', 'reflection', 'scene' => array_splice($p, (int) $r->paragraph + 1, 0, self::paragraphs((string) $r->replacement)),
             'grammar' => $p = self::paragraphs((string) $r->replacement),
             default => array_splice($p, (int) $r->paragraph, 1, self::paragraphs((string) $r->replacement)),
         };

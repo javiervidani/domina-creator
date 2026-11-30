@@ -23,11 +23,14 @@ return [
     'social_rule' => "The source is a social media post, and a chapter in a book is read in a different way. Do not keep the post's hook (the opening line or question written to stop the scroll) as it is: turn it into a natural opening of the chapter, or leave it out. Do not keep hashtags, emojis, mentions or calls to action (like, share, comment, follow, 'write to me', 'link in bio'), and do not speak to 'followers' or 'the audience': speak to the reader of the book.",
     // Phrases the Check step looks for in a draft, as signs the post's calls to action came through.
     'cta_phrases' => ['link in bio', 'follow me', 'share this', 'in the comments', 'לינק בביו', 'שתפי', 'שתפו', 'כתבי לי בתגובות', 'כתבו לי בתגובות', 'עקבי אחריי', 'עקבו אחריי'],
-    'quick_prompts' => [
-        'Add a concrete example',
-        'Add a short exercise the reader can try',
-        'Write a stronger opening paragraph',
-        'Simplify the language',
-        'End with a reflective question',
+    // The two kinds of book. A new kind is a file in resources/prompts/types, an entry here and (if it has its own refine actions) a task file.
+    'default_type' => 'teaching',
+    'types' => [
+        'teaching' => ['label' => 'Teaching guide', 'description' => 'Lessons the reader can apply: an explanation, an example, an exercise.',
+            'extras' => ['exercise', 'takeaway'],
+            'quick_prompts' => ['Add a concrete example', 'Add a short exercise the reader can try', 'Write a stronger opening paragraph', 'Simplify the language', 'End with a key takeaway']],
+        'story' => ['label' => 'Personal story', 'description' => 'Your own path: moments, what they meant, what changed.',
+            'extras' => ['reflection', 'scene'],
+            'quick_prompts' => ['Open with the moment itself', 'Add what this meant to me', 'Slow down on the turning point', 'Keep it simple and honest', 'End with what changed']],
     ],
 ];

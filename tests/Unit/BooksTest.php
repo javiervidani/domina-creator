@@ -59,4 +59,30 @@ class BooksTest extends TestCase
         $this->assertStringContainsString('hook', $on);
         $this->assertStringNotContainsString('hook', $off);
     }
+
+    public function test_the_kind_of_book_adds_its_own_layer_after_the_task(): void
+    {
+        $teaching = app(PromptBuilder::class)->system('expand', ['target_words' => 500], null, null, 'teaching');
+        $story = app(PromptBuilder::class)->system('expand', ['target_words' => 500], null, null, 'story');
+        $none = app(PromptBuilder::class)->system('expand', ['target_words' => 500]);
+
+        $this->assertStringContainsString('short lesson', $teaching);
+        $this->assertStringNotContainsString('first person', $teaching);
+        $this->assertStringContainsString('first person', $story);
+        $this->assertStringContainsString('[[note on what to add]]', $story); // the gap marker is filled in
+        $this->assertStringNotContainsString('Book type', $none);
+        $this->assertLessThan(strpos($story, 'Book type'), strpos($story, 'Task: develop')); // rules, task, then the kind of book
+    }
+
+    public function test_each_kind_of_book_has_its_prompt_file_and_extra_refine_actions(): void
+    {
+        foreach (config('books.types') as $key => $type) {
+            $this->assertFileExists(resource_path('prompts/types/'.$key.'.md'));
+            $this->assertCount(5, $type['quick_prompts']);
+            foreach ($type['extras'] as $action) {
+                $this->assertArrayHasKey($action, \App\Books\Refiner::ACTIONS);
+                $this->assertArrayHasKey('refine_'.$action, PromptBuilder::TASKS);
+            }
+        }
+    }
 }

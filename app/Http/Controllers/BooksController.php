@@ -45,10 +45,12 @@ class BooksController extends Controller
         $source = $posts->isEmpty() ? null : $posts;
 
         return response()->json([
-            'book' => ['title' => $book->title, 'subtitle' => $book->subtitle, 'author' => $book->author, 'intro' => $book->intro, 'about' => $book->about],
+            'book' => ['title' => $book->title, 'subtitle' => $book->subtitle, 'author' => $book->author, 'intro' => $book->intro, 'about' => $book->about, 'type' => $book->type],
             'ai_ready' => (bool) AiKey::usable(),
             'style_available' => StyleContext::available(),
-            'quick_prompts' => config('books.quick_prompts'),
+            'quick_prompts' => config('books.types.'.$book->type.'.quick_prompts'),
+            'type' => ['key' => $book->type] + config('books.types.'.$book->type),
+            'types' => collect(config('books.types'))->map(fn ($t) => ['label' => $t['label'], 'description' => $t['description']]),
             'lengths' => config('books.lengths'),
             'max_sources' => (int) config('books.max_sources'),
             'saved_prompts' => AiInstruction::orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'text']),

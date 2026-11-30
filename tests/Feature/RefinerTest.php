@@ -104,4 +104,17 @@ class RefinerTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->in(fn () => $refiner->request(BookDraft::find(1), 'rewrite', 0, null));
     }
+
+    public function test_an_extra_action_adds_a_paragraph_after_the_chosen_one(): void
+    {
+        $refiner = app(Refiner::class);
+        $id = $this->in(fn () => $refiner->request(BookDraft::find(1), 'exercise', 1, null)->id);
+        $this->in(fn () => $refiner->generate(BookRefinement::find($id)));
+        $this->in(fn () => $refiner->apply(BookRefinement::find($id)));
+
+        $paragraphs = Refiner::paragraphs($this->in(fn () => BookDraft::find(1)->body));
+        $this->assertCount(5, $paragraphs);
+        $this->assertSame('Second paragraph.', $paragraphs[1]);
+        $this->assertSame('Expanded second paragraph.', $paragraphs[2]); // the fake answer, right after paragraph 2
+    }
 }

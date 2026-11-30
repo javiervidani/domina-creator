@@ -2,10 +2,12 @@
 // The AI only proposes; the paragraph changes when the creator presses Apply, and the last applied change can be undone.
 (function () {
   var Bk = window.Bk, esc = Bk.esc, note = {};
-  var LABEL = { expand: 'Expand', shorten: 'Shorten', rewrite: 'Rewrite', example: 'Add an example', remove: 'Remove', continue: 'Continue writing', grammar: 'Fix grammar' };
+  var LABEL = { expand: 'Expand', shorten: 'Shorten', rewrite: 'Rewrite', example: 'Add an example', remove: 'Remove', continue: 'Continue writing', grammar: 'Fix grammar',
+    exercise: 'Add an exercise', takeaway: 'Add a takeaway', reflection: 'Add a reflection', scene: 'Add a scene prompt' };
 
   function actions(d, i) {
-    return '<div class="bk-act">' + ['expand', 'shorten', 'rewrite', 'example', 'remove'].map(function (a) {
+    // The kind of book adds its own actions (teaching: exercise, takeaway; story: reflection, scene).
+    return '<div class="bk-act">' + ['expand', 'shorten', 'rewrite', 'example'].concat(Bk.S.d.type.extras, ['remove']).map(function (a) {
       return '<button type="button" data-ref="' + a + '" data-draft="' + d.id + '" data-par="' + i + '">' + LABEL[a] + '</button>'; }).join('') + '</div>';
   }
   function proposal(r, wholeText) {

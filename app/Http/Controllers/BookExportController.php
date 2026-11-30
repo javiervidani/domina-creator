@@ -30,7 +30,7 @@ class BookExportController extends Controller
     public function details(Request $request)
     {
         $data = $request->validate(['title' => ['required', 'string', 'max:255'], 'subtitle' => ['nullable', 'string', 'max:255'], 'author' => ['nullable', 'string', 'max:255'],
-            'intro' => ['nullable', 'string', 'max:20000'], 'about' => ['nullable', 'string', 'max:20000']]);
+            'intro' => ['nullable', 'string', 'max:20000'], 'about' => ['nullable', 'string', 'max:20000'], 'type' => ['required', 'in:'.implode(',', array_keys(config('books.types')))]]);
         BooksController::book()->update($data);
 
         return response()->json(['saved' => true]);

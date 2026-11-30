@@ -6,6 +6,7 @@ use App\Ai\AiClient;
 use App\Ai\PromptBuilder;
 use App\Books\SourceSet;
 use App\Models\AiKey;
+use App\Models\Book;
 use App\Models\BookRun;
 use App\Models\BookRunStep;
 use App\Models\Content;
@@ -22,7 +23,7 @@ class PlanStep extends Step
         $model = $key->default_model ?: AiProviders::ALL[$key->provider]['model'];
 
         $plan = AiClient::for($key->provider, $key->api_key, $model)->converse(
-            app(PromptBuilder::class)->system('plan', ['points' => 5, 'social_rule' => $run->strip_social ? config('books.social_rule') : '', 'join_rule' => SourceSet::rule($ids)]),
+            app(PromptBuilder::class)->system('plan', ['points' => 5, 'social_rule' => $run->strip_social ? config('books.social_rule') : '', 'join_rule' => SourceSet::rule($ids)], null, null, Book::typeOf($run->book_id)),
             [['role' => 'user', 'content' => "Source:\n<source>\n".SourceSet::text($ids, (bool) $run->strip_social)."\n</source>\n\nRequest: ".$run->prompt]]);
 
         $step->update(['output' => $plan]);
