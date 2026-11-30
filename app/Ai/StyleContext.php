@@ -15,10 +15,11 @@ class StyleContext
     public const GUIDE_CHARS = 24000; // total post text sent when drafting the guide
 
     /** @return array{guide: ?string, examples: array<string>} */
-    public static function for(int $excludeContentId): array
+    /** @param int|array<int> $excludeContentId the post (or posts) being worked on, never used as their own example */
+    public static function for(int|array $excludeContentId): array
     {
         $guide = Setting::text('style_guide');
-        $examples = collect(self::voiceTexts(Content::where('my_voice', true)->where('id', '!=', $excludeContentId)->inRandomOrder()->limit(self::EXAMPLES)->get(['id', 'master_text'])))
+        $examples = collect(self::voiceTexts(Content::where('my_voice', true)->whereNotIn('id', (array) $excludeContentId)->inRandomOrder()->limit(self::EXAMPLES)->get(['id', 'master_text'])))
             ->map(fn ($t) => mb_substr($t, 0, self::EXAMPLE_CHARS))->all();
 
         return ['guide' => $guide !== null && trim($guide) !== '' ? $guide : null, 'examples' => $examples];

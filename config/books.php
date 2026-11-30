@@ -8,6 +8,7 @@ return [
     'chapter_overhead_pages' => 0.5, // each chapter starts a new page and ends on a part page
     'lengths' => [2, 3, 5],     // "about N times longer" choices
     'chapter_words' => ['min' => 400, 'max' => 1500],
+    'max_sources' => 10,        // posts that can be joined into one chapter
     'max_source_words' => 1500, // longer than this is a lecture or podcast: a different flow, not built yet
     'history_pairs' => 3,       // earlier asks and drafts sent back to the AI so it can revise
     'daily_drafts' => 40,       // protects the creator's key
@@ -16,6 +17,8 @@ return [
         'he' => ['contents' => 'תוכן העניינים', 'intro' => 'הקדמה', 'about' => 'על המחבר/ת'],
         'en' => ['contents' => 'Contents', 'intro' => 'Introduction', 'about' => 'About the author'],
     ],
+    // Added to the Plan and Draft prompts when several posts are joined into one chapter.
+    'join_rule' => "The source is {count} separate posts, separated by lines of ---. Weave them into ONE chapter: find what connects them, put the ideas in an order that flows, merge points they share instead of repeating them, and write transitions between the parts. It is one chapter with one voice, not {count} posts one after the other.",
     // Added to the Plan and Draft prompts when "Book style" is on (the default).
     'social_rule' => "The source is a social media post, and a chapter in a book is read in a different way. Do not keep the post's hook (the opening line or question written to stop the scroll) as it is: turn it into a natural opening of the chapter, or leave it out. Do not keep hashtags, emojis, mentions or calls to action (like, share, comment, follow, 'write to me', 'link in bio'), and do not speak to 'followers' or 'the audience': speak to the reader of the book.",
     // Phrases the Check step looks for in a draft, as signs the post's calls to action came through.

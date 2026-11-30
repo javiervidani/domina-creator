@@ -58,9 +58,9 @@ class FlowRunnerTest extends TestCase
         return app(Tenancy::class)->run($this->creator->id, $f);
     }
 
-    private function start(int $source, string $mode, array $pauses = []): BookRun
+    private function start(int|array $source, string $mode, array $pauses = []): BookRun
     {
-        return $this->in(fn () => app(FlowRunner::class)->start(Book::first(), Content::find($source), ['mode' => $mode, 'pauses' => $pauses, 'prompt' => 'Develop it', 'times' => 3, 'use_style' => false]));
+        return $this->in(fn () => app(FlowRunner::class)->start(Book::first(), (array) $source, ['mode' => $mode, 'pauses' => $pauses, 'prompt' => 'Develop it', 'times' => 3, 'use_style' => false]));
     }
 
     private function status(BookRun $run): string
@@ -123,5 +123,25 @@ class FlowRunnerTest extends TestCase
 
         $this->assertFalse($this->in(fn () => app(FlowRunner::class)->advance($run->refresh())));
         $this->assertSame('running:pending,pending,pending', $this->status($run));
+    }
+
+    public function test_several_posts_are_joined_into_one_run_with_one_plan_and_one_draft(): void
+    {
+        $runner = app(FlowRunner::class);
+        $run = $this->start([3, 1, 2], 'auto');
+        $this->in(fn () => $runner->advanceAll($run));
+
+        $this->assertSame('done:done,done,done', $this->status($run));
+        $this->assertSame('3,1,2', $this->in(fn () => BookRun::find($run->id)->source_ids));
+        $this->assertSame('3,1,2', $this->in(fn () => \App\Models\BookDraft::where('run_id', $run->id)->value('source_ids')));
+        Http::assertSent(fn ($r) => str_contains($r['messages'][1]['content'], "Text of post 3\n\n---\n\nText of post 1\n\n---\n\nText of post 2")
+            && str_contains($r['messages'][0]['content'], '3 separate posts'));
+        Http::assertSentCount(2); // one plan and one draft, not one of each per post
+
+        // The same posts again revise the draft (no new plan); a different set starts fresh.
+        $again = $this->start([3, 1, 2], 'auto');
+        $other = $this->start([1, 2], 'auto');
+        $this->assertSame('running:pending,pending', $this->status($again));
+        $this->assertSame('running:pending,pending,pending', $this->status($other));
     }
 }

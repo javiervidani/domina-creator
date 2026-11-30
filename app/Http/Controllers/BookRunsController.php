@@ -6,6 +6,7 @@ use App\Ai\StyleContext;
 use App\Books\Flows;
 use App\Books\FlowRunner;
 use App\Books\SourceProfile;
+use App\Books\SourceSet;
 use App\Jobs\AdvanceRunJob;
 use App\Models\AiKey;
 use App\Models\BookDraft;
@@ -21,21 +22,21 @@ class BookRunsController extends Controller
 {
     public function start(Request $request, FlowRunner $runner)
     {
-        $data = $request->validate(['source_id' => ['required', 'integer'], 'text' => ['required', 'string', 'max:800'], 'mode' => ['required', 'in:step,auto'],
+        $data = $request->validate(['source_ids' => ['required', 'array', 'min:1', 'max:'.config('books.max_sources')], 'source_ids.*' => ['integer'], 'text' => ['required', 'string', 'max:800'], 'mode' => ['required', 'in:step,auto'],
             'times' => ['required', 'integer', 'in:'.implode(',', config('books.lengths'))], 'style' => ['nullable', 'boolean'], 'strip_social' => ['nullable', 'boolean'], 'pauses' => ['nullable', 'array']]);
 
-        $source = Content::where('kind', 'post')->find($data['source_id']);
-        if (! $source) {
-            return response()->json(['error' => 'Pick a post first.'], 422);
+        $ids = SourceSet::ids($data['source_ids']);
+        if (SourceSet::contents($ids)->count() !== count($ids)) {
+            return response()->json(['error' => 'Pick the posts again: one of them is gone.'], 422);
         }
         if (! AiKey::usable()) {
             return response()->json(['error' => 'Add an AI key first: Settings, AI keys.'], 422);
         }
-        if (! Flows::for(SourceProfile::of($source->master_text))['ready']) {
-            return response()->json(['error' => 'This is a long text (a lecture or podcast). That flow is not built yet.'], 422);
+        if (! Flows::for(SourceProfile::of(SourceSet::text($ids, false)))['ready']) {
+            return response()->json(['error' => 'Together these are too long ('.number_format(SourceProfile::countWords(SourceSet::text($ids, false))).' words; the limit is '.number_format((int) config('books.max_source_words')).'). Pick fewer or shorter posts. A lecture or podcast needs another flow, which is not built yet.'], 422);
         }
-        if (BookRun::where('source_content_id', $source->id)->whereIn('status', ['running', 'waiting'])->exists()) {
-            return response()->json(['error' => 'A run for this post is still going. Stop it or let it finish first.'], 422);
+        if (BookRun::where('source_ids', SourceSet::key($ids))->whereIn('status', ['running', 'waiting'])->exists()) {
+            return response()->json(['error' => 'A run for these posts is still going. Stop it or let it finish first.'], 422);
         }
         $used = BookDraft::where('created_at', '>=', now()->startOfDay())->count() + BookRunStep::where('key', 'plan')->where('created_at', '>=', now()->startOfDay())->count();
         if ($used >= (int) config('books.daily_drafts')) {
@@ -44,7 +45,7 @@ class BookRunsController extends Controller
 
         Setting::putText('books_run_mode', $data['mode']); // remembered for next time
         Setting::putText('books_strip_social', $request->boolean('strip_social') ? '1' : '0');
-        $run = $runner->start(BooksController::book(), $source, ['mode' => $data['mode'], 'prompt' => $data['text'], 'times' => $data['times'],
+        $run = $runner->start(BooksController::book(), $ids, ['mode' => $data['mode'], 'prompt' => $data['text'], 'times' => $data['times'],
             'use_style' => $request->boolean('style') && StyleContext::available(), 'strip_social' => $request->boolean('strip_social'),
             'pauses' => array_values(array_intersect((array) ($data['pauses'] ?? []), array_keys(Flows::STEPS)))]);
         $this->go($request, $run);

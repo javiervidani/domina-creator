@@ -3,3 +3,4 @@ Return {points} numbered points, one short line each, in the language of the sou
 Say what each point covers. Do not write the chapter itself. Where the creator's own story would fit, say so in the point instead of inventing one.
 If the creator's request names a direction, follow it.
 {social_rule}
+{join_rule}

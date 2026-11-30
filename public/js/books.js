@@ -10,7 +10,7 @@
   var KEY = 'bk-page', mem = {};
   try { mem = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { mem = {}; }
   function remember(k, v) { mem[k] = v; try { window.localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* private window: the page still works */ } }
-  var S = { source: mem.source || null, style: mem.style !== false, times: mem.times || 3, q: '', d: null, tab: mem.tab || 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [], strip: null };
+  var S = { sources: mem.sources || (mem.source ? [mem.source] : []), ticked: [], style: mem.style !== false, times: mem.times || 3, q: '', d: null, tab: mem.tab || 'mid', edit: {}, plan: {}, timer: null, mode: null, pauses: [], strip: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(n) { return Number(n).toLocaleString('en-US'); }
@@ -25,10 +25,10 @@
 
   function load() {
     clearTimeout(S.timer);
-    var q = '?source=' + (S.source || '') + '&q=' + encodeURIComponent(S.q);
+    var q = '?source=' + S.sources.join(',') + '&q=' + encodeURIComponent(S.q);
     return fetch(urls.state + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
       S.d = d; if (S.mode === null) { S.mode = d.mode; S.strip = d.strip_social; fillDetails(d.book); if (mem.msg) $('bk-msg').value = mem.msg; }
-      if (d.source) { S.source = d.source.id; remember('source', S.source); } else if (S.source) { S.source = null; remember('source', null); }
+      if (d.source) { S.sources = d.source.ids; remember('sources', S.sources); } else if (S.sources.length) { S.sources = []; remember('sources', []); }
       draw();
       var going = d.runs.filter(function (r) { return r.status === 'running'; });
       var refining = d.runs.some(function (r) { return r.draft && r.draft.refinement && r.draft.refinement.status === 'pending'; });
@@ -48,10 +48,12 @@
   }
   function drawLeft(d) {
     var h = '<div class="bk-sec" style="margin-top:2px">Posts</div>';
+    // Tick two or more posts (the order of ticking is the order in the chapter), then Use together: one chapter from all of them.
+    if (S.ticked.length >= 2) h += '<div class="bk-join"><b>' + S.ticked.length + ' posts</b> in this order <button class="btn btn-primary btn-sm rounded-pill" data-join>Use together</button><button class="btn btn-sm btn-link p-0" data-untick>Clear</button></div>';
     h += d.materials.length ? d.materials.map(function (m) {
-      var on = S.source === m.id;
-      return '<div class="bk-item' + (on ? ' on' : '') + '"><div><div class="t" dir="auto">' + esc(m.title) + '</div><div class="muted"><span class="cid">' + esc(m.cid) + '</span> ' + num(m.words) + ' words ' + (m.my_voice ? '<span class="pill good">My voice</span>' : '') + '</div></div>' +
-        '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-use="' + m.id + '">' + (on ? 'Using' : 'Use') + '</button></div>';
+      var on = S.sources.indexOf(m.id) >= 0, n = S.ticked.indexOf(m.id) + 1;
+      return '<div class="bk-item' + (on ? ' on' : '') + '"><div class="d-flex gap-2"><label class="bk-tick" title="Tick to use together with other posts"><input type="checkbox" data-tick="' + m.id + '"' + (n ? ' checked' : '') + ' aria-label="Select"><span>' + (n || '') + '</span></label><div style="min-width:0"><div class="t" dir="auto">' + esc(m.title) + '</div><div class="muted"><span class="cid">' + esc(m.cid) + '</span> ' + num(m.words) + ' words ' + (m.my_voice ? '<span class="pill good">My voice</span>' : '') + '</div></div></div>' +
+        '<button class="btn btn-sm btn-outline-secondary rounded-pill" data-use="' + m.id + '">' + (on && S.sources.length === 1 ? 'Using' : 'Use') + '</button></div>';
     }).join('') : '<div class="muted py-3">No posts found.</div>';
     h += '<div class="bk-sec">Prompts</div>' + d.quick_prompts.concat(d.saved_prompts.map(function (p) { return p.text; })).map(function (p) { return '<button class="bk-prompt" data-prompt="' + esc(p) + '">' + esc(p) + '</button>'; }).join('');
     h += '<div class="bk-sec">Options</div><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="bk-strip" ' + (S.strip ? 'checked' : '') + '><label class="form-check-label" for="bk-strip">Book style<div class="muted">Drop the post\'s hook, hashtags, emojis and calls to action.</div></label></div><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="bk-style" ' + (S.style && d.style_available ? 'checked' : '') + (d.style_available ? '' : ' disabled') + '><label class="form-check-label" for="bk-style">In my style' +
@@ -102,7 +104,7 @@
   }
   function drawChat(d) {
     var s = d.source;
-    $('bk-ctx').innerHTML = s ? '<span class="bk-chip" dir="auto">Working on: ' + esc(s.title) + '</span><span class="bk-chip">' + (S.mode === 'auto' ? 'Auto' : 'Step by step') + '</span><span class="bk-chip">' + (S.style && d.style_available ? 'My style on' : 'My style off') + '</span><span class="bk-chip">Length ' + S.times + 'x</span>' : '';
+    $('bk-ctx').innerHTML = s ? '<span class="bk-chip" dir="auto">Working on: ' + esc(s.title) + '</span>' + (s.count > 1 ? '<span class="bk-chip">' + s.count + ' posts joined</span>' : '') + '<span class="bk-chip">' + (S.mode === 'auto' ? 'Auto' : 'Step by step') + '</span><span class="bk-chip">' + (S.style && d.style_available ? 'My style on' : 'My style off') + '</span><span class="bk-chip">Length ' + S.times + 'x</span>' : '';
     var h = !s ? '<div class="bk-sys">Pick a post on the left to start.</div>' : '<div class="bk-sys">' + esc(s.opening) + '</div>';
     if (!d.ai_ready) h += '<div class="bk-sys">Add an AI key in Settings to use the chat.</div>';
     d.runs.forEach(function (r) { h += '<div class="bk-me" dir="auto">' + esc(r.prompt) + '<div class="muted">about ' + r.times + 'x longer</div></div>' + runCard(r); });
@@ -134,8 +136,8 @@
   // On a phone only one part shows at a time, so bring it to the top of the screen (below the sticky tabs).
   function toPanel() { if (window.innerWidth <= 980) setTimeout(function () { $('bk-' + S.tab).scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50); }
   function send(text) {
-    if (!text.trim() || !S.source) return;
-    api('POST', urls.chat, { source_id: S.source, text: text, times: S.times, style: S.style, strip_social: S.strip, mode: S.mode, pauses: S.pauses }).then(function (r) {
+    if (!text.trim() || !S.sources.length) return;
+    api('POST', urls.chat, { source_ids: S.sources, text: text, times: S.times, style: S.style, strip_social: S.strip, mode: S.mode, pauses: S.pauses }).then(function (r) {
       if (!r.ok) { window.alert(r.error || r.message || 'Could not send.'); return; }
       $('bk-msg').value = ''; remember('msg', ''); load();
     });
@@ -148,7 +150,9 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
     if (d.tab) { S.tab = d.tab; remember('tab', S.tab); draw(); toPanel(); }
-    else if (d.use) { S.source = +d.use; S.tab = 'mid'; load().then(toPanel); }
+    else if (d.use) { S.sources = [+d.use]; S.ticked = []; S.tab = 'mid'; load().then(toPanel); }
+    else if (d.join !== undefined) { S.sources = S.ticked.slice(); S.ticked = []; S.tab = 'mid'; load().then(toPanel); }
+    else if (d.untick !== undefined) { S.ticked = []; drawLeft(S.d); }
     else if (d.prompt !== undefined) { $('bk-msg').value = d.prompt; if (S.tab !== 'mid') { S.tab = 'mid'; draw(); } $('bk-msg').focus(); }
     else if (d.times) { S.times = +d.times; remember('times', S.times); draw(); }
     else if (d.run) { runAction(d.run, +d.id); }
@@ -163,6 +167,7 @@
     var t = e.target;
     if (t.id === 'bk-style') { S.style = t.checked; remember('style', S.style); drawChat(S.d); }
     else if (t.id === 'bk-strip') { S.strip = t.checked; }
+    else if (t.dataset.tick) { var id = +t.dataset.tick, at = S.ticked.indexOf(id); if (t.checked && at < 0 && S.ticked.length < S.d.max_sources) S.ticked.push(id); if (!t.checked && at >= 0) S.ticked.splice(at, 1); drawLeft(S.d); }
     else if (t.name === 'bk-mode') { S.mode = t.value; drawMode(S.d); drawChat(S.d); }
     else if (t.dataset.pause) { var i = S.pauses.indexOf(t.dataset.pause); if (t.checked && i < 0) S.pauses.push(t.dataset.pause); if (!t.checked && i >= 0) S.pauses.splice(i, 1); }
   });

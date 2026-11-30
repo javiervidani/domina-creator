@@ -14,13 +14,13 @@ class ChatContext
     /** @return array<array{role: string, content: string}> */
     public static function messages(BookDraft $current, Content $source): array
     {
-        $earlier = BookDraft::where('book_id', $current->book_id)->where('source_content_id', $source->id)
+        $earlier = BookDraft::where('book_id', $current->book_id)->where('source_ids', $current->source_ids ?: (string) $source->id)
             ->where('status', 'ready')->where('id', '<', $current->id)->orderByDesc('id')
             ->limit((int) config('books.history_pairs'))->get()->reverse()->values();
 
         $messages = [];
         foreach ($earlier->concat([$current]) as $i => $draft) {
-            $messages[] = ['role' => 'user', 'content' => ($i === 0 ? "Source post:\n<source>\n".(self::strip($current) ? SocialCleanup::strip($source->master_text) : $source->master_text)."\n</source>\n\nRequest: " : 'Request: ').$draft->prompt
+            $messages[] = ['role' => 'user', 'content' => ($i === 0 ? "Source:\n<source>\n".SourceSet::text(SourceSet::ids($current->source_ids ?: (string) $source->id), self::strip($current))."\n</source>\n\nRequest: " : 'Request: ').$draft->prompt
                 .($draft->id === $current->id && ($plan = self::plan($current)) ? "\n\nApproved plan to follow:\n".$plan : '')];
             if ($draft->id !== $current->id) {
                 $messages[] = ['role' => 'assistant', 'content' => (string) $draft->body];

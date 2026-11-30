@@ -40,12 +40,12 @@ class Flows
     }
 
     /** The text the chat shows when a source is picked, and the first prompt on offer. */
-    public static function opening(SourceProfile $profile): string
+    public static function opening(SourceProfile $profile, int $posts = 1): string
     {
         $flow = self::for($profile);
 
         return $flow['ready']
-            ? 'Develop this post into a chapter. Choose the length and press Send, or write your own request.'
+            ? ($posts > 1 ? 'Join these '.$posts.' posts into one chapter. Choose the length and press Send: the plan shows how they fit together.' : 'Develop this post into a chapter. Choose the length and press Send, or write your own request.')
             : 'This text is about '.number_format($profile->words).' words, so it is a lecture or podcast. That flow is not built yet; pick a shorter post.';
     }
 }

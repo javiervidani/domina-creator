@@ -9,6 +9,7 @@ use App\Ai\StyleContext;
 use App\Books\BookStats;
 use App\Books\ChatContext;
 use App\Books\SourceProfile;
+use App\Books\SourceSet;
 use App\Models\AiKey;
 use App\Models\BookDraft;
 use App\Models\BookRun;
@@ -24,14 +25,15 @@ class DraftStep extends Step
     public function run(BookRun $run, BookRunStep $step, Content $source): void
     {
         $key = AiKey::usable() ?? throw new RuntimeException('Add an AI key first: Settings, AI keys.');
-        $draft = BookDraft::create(['book_id' => $run->book_id, 'source_content_id' => $source->id, 'task' => 'expand', 'prompt' => $run->prompt, 'times' => $run->times,
+        $draft = BookDraft::create(['book_id' => $run->book_id, 'source_content_id' => $source->id, 'source_ids' => $run->source_ids, 'task' => 'expand', 'prompt' => $run->prompt, 'times' => $run->times,
             'use_style' => $run->use_style, 'run_id' => $run->id, 'provider' => $key->provider, 'model' => $key->default_model ?: AiProviders::ALL[$key->provider]['model']]);
 
-        $style = $run->use_style ? StyleContext::for($source->id) : null;
-        $target = BookStats::targetWords(SourceProfile::countWords($source->master_text), $run->times);
+        $ids = SourceSet::ids($run->source_ids);
+        $style = $run->use_style ? StyleContext::for($ids) : null;
+        $target = BookStats::targetWords(SourceProfile::countWords(SourceSet::text($ids, false)), $run->times);
         try {
             $body = AiClient::for($draft->provider, $key->api_key, $draft->model)->converse(
-                app(PromptBuilder::class)->system('expand', ['target_words' => $target, 'social_rule' => $run->strip_social ? config('books.social_rule') : ''], $style), ChatContext::messages($draft, $source));
+                app(PromptBuilder::class)->system('expand', ['target_words' => $target, 'social_rule' => $run->strip_social ? config('books.social_rule') : '', 'join_rule' => SourceSet::rule($ids)], $style), ChatContext::messages($draft, $source));
         } catch (AiException $e) {
             $draft->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]);
             throw $e;

@@ -18,13 +18,14 @@ class FlowRunner
     public const MAX_ATTEMPTS = 2;
 
     /** @param array{mode: string, pauses: array<string>, prompt: string, times: int, use_style: bool, strip_social?: bool} $o */
-    public function start(Book $book, Content $source, array $o): BookRun
+    public function start(Book $book, array $ids, array $o): BookRun
     {
-        $revise = BookDraft::where('book_id', $book->id)->where('source_content_id', $source->id)->where('status', 'ready')->exists();
-        $run = BookRun::create(['book_id' => $book->id, 'source_content_id' => $source->id, 'mode' => $o['mode'], 'pauses' => implode(',', $o['pauses']),
+        $key = SourceSet::key($ids);
+        $revise = BookDraft::where('book_id', $book->id)->where('source_ids', $key)->where('status', 'ready')->exists();
+        $run = BookRun::create(['book_id' => $book->id, 'source_content_id' => $ids[0], 'source_ids' => $key, 'mode' => $o['mode'], 'pauses' => implode(',', $o['pauses']),
             'prompt' => $o['prompt'], 'times' => $o['times'], 'use_style' => $o['use_style'], 'strip_social' => $o['strip_social'] ?? true]);
-        foreach (Flows::stepKeys(SourceProfile::of($source->master_text), $revise) as $i => $key) {
-            BookRunStep::create(['run_id' => $run->id, 'position' => $i + 1, 'key' => $key]);
+        foreach (Flows::stepKeys(SourceProfile::of(SourceSet::text($ids, false)), $revise) as $i => $stepKey) {
+            BookRunStep::create(['run_id' => $run->id, 'position' => $i + 1, 'key' => $stepKey]);
         }
 
         return $run->refresh(); // so the status the database defaulted to (running) is on the model

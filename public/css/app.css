@@ -167,6 +167,9 @@ details > summary { cursor: pointer; list-style: none; }
 .bk-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .bk-item:first-child { border-top: 0; }
 .bk-item.on .t { color: var(--blue); }
+.bk-tick { display: grid; justify-items: center; gap: 1px; font: 600 11px ui-monospace, Menlo, Consolas, monospace; color: var(--blue); min-width: 22px; cursor: pointer; }
+.bk-tick input { width: 18px; height: 18px; }
+.bk-join { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: var(--blue-tint); border-radius: 12px; padding: 6px 10px; margin: 6px 0; font-size: 13px; }
 .bk-prompt { display: block; width: 100%; text-align: start; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 6px 10px; margin-bottom: 6px; font-size: 13px; }
 .bk-prompt:hover { background: var(--blue-tint); }
 .bk-ctx { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }

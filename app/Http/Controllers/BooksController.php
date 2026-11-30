@@ -7,6 +7,7 @@ use App\Ai\StyleContext;
 use App\Books\BookStats;
 use App\Books\Flows;
 use App\Books\SourceProfile;
+use App\Books\SourceSet;
 use App\Models\AiInstruction;
 use App\Models\AiKey;
 use App\Models\Book;
@@ -38,8 +39,10 @@ class BooksController extends Controller
     {
         $book = self::book();
         // No post asked for (a fresh load or a refresh): reopen the one worked on last, so the chat and its drafts are there at once.
-        $wanted = $request->filled('source') ? (int) $request->query('source') : (int) BookRun::where('book_id', $book->id)->latest('id')->value('source_content_id');
-        $source = $wanted ? Content::where('kind', 'post')->find($wanted) : null;
+        $ids = SourceSet::ids($request->filled('source') ? (string) $request->query('source') : (string) BookRun::where('book_id', $book->id)->latest('id')->value('source_ids'));
+        $posts = SourceSet::contents($ids);
+        $ids = $posts->pluck('id')->all(); // posts that are gone drop out of the set
+        $source = $posts->isEmpty() ? null : $posts;
 
         return response()->json([
             'book' => ['title' => $book->title, 'subtitle' => $book->subtitle, 'author' => $book->author, 'intro' => $book->intro, 'about' => $book->about],
@@ -47,10 +50,11 @@ class BooksController extends Controller
             'style_available' => StyleContext::available(),
             'quick_prompts' => config('books.quick_prompts'),
             'lengths' => config('books.lengths'),
+            'max_sources' => (int) config('books.max_sources'),
             'saved_prompts' => AiInstruction::orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'text']),
             'materials' => $this->materials((string) $request->query('q', '')),
             'source' => $source ? $this->source($source) : null,
-            'runs' => $source ? $this->runs($book, $source) : [],
+            'runs' => $source ? $this->runs($book, $ids, $source->first()) : [],
             'mode' => Setting::text('books_run_mode') ?: 'step',
             'strip_social' => Setting::text('books_strip_social') !== '0',
             'flow_steps' => collect(Flows::STEPS)->map(fn ($s) => ['label' => $s['label'], 'who' => $s['who']]),
@@ -67,17 +71,19 @@ class BooksController extends Controller
         return $posts->map(fn ($c) => ['id' => $c->id, 'cid' => $c->platformId(), 'title' => $c->title, 'words' => SourceProfile::countWords($c->master_text), 'my_voice' => $c->my_voice]);
     }
 
-    private function source(Content $c): array
+    private function source($posts): array
     {
-        $profile = SourceProfile::of($c->master_text);
+        $ids = $posts->pluck('id')->all();
+        $profile = SourceProfile::of(SourceSet::text($ids, false));
 
-        return ['id' => $c->id, 'cid' => $c->platformId(), 'title' => $c->title, 'words' => $profile->words, 'flow' => Flows::for($profile), 'opening' => Flows::opening($profile)];
+        return ['ids' => $ids, 'cid' => SourceSet::label($ids), 'title' => $posts->first()->title.($posts->count() > 1 ? ' + '.($posts->count() - 1).' more' : ''), 'count' => $posts->count(),
+            'words' => $profile->words, 'flow' => Flows::for($profile), 'opening' => Flows::opening($profile, $posts->count())];
     }
 
-    private function runs(Book $book, Content $source)
+    private function runs(Book $book, array $ids, Content $source)
     {
         // A request killed by the server's time limit never reports back: a step stuck for over 10 minutes is retried by the runner (flows:advance).
-        return BookRun::where('book_id', $book->id)->where('source_content_id', $source->id)->orderBy('id')->get()->map(function ($run) use ($source) {
+        return BookRun::where('book_id', $book->id)->where('source_ids', SourceSet::key($ids))->orderBy('id')->get()->map(function ($run) use ($source) {
             $steps = BookRunStep::where('run_id', $run->id)->orderBy('position')->get();
             $draft = BookDraft::where('run_id', $run->id)->where('status', '!=', 'failed')->latest('id')->first();
 
@@ -110,7 +116,7 @@ class BooksController extends Controller
             $c = $contents[$ch->content_id] ?? null;
 
             return $c ? ['id' => $ch->id, 'title' => $c->title, 'words' => SourceProfile::countWords($c->master_text), 'gaps' => count(PromptBuilder::gaps($c->master_text)),
-                'source' => $ch->source_content_id ? 'CNT-'.$ch->source_content_id : null, 'edit' => route('content.show', $c)] : null;
+                'source' => $ch->source_ids ? SourceSet::label(SourceSet::ids($ch->source_ids)) : ($ch->source_content_id ? 'CNT-'.$ch->source_content_id : null), 'edit' => route('content.show', $c)] : null;
         })->filter()->values();
     }
 }
