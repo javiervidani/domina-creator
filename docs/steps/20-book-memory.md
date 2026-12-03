@@ -58,3 +58,33 @@ Put all earlier chapters into the request. It works up to a point (a 45 to 100 p
 2. Should the Context step stop for approval every time, or only suggest?
 3. Cross references: automatic wording ("as we saw in chapter 1") or only a link marker the creator words?
 4. Start with phases 1 and 2 only?
+
+## Owner's data idea (2026-12-03): one table, one row per chapter
+"A table with text columns (chapter, book name, and so on), a json column for the metadata (memory, comments), and two embedding columns."
+
+```
+book_memory   (one row per chapter; unique book_id + content_id)
+  id
+  book_id, content_id            -> which book and which chapter (a Content)
+  position                       -> chapter number at the time (the order table stays the truth)
+  book_title, chapter_title      -> text, copied for fast reading
+  summary                        -> text: the digest, 2 to 3 lines
+  key_points                     -> text: a short list, one per line
+  meta        jsonb              -> concepts, terms, stories, threads, links to other chapters, the creator's comments, digest version
+  text_hash                      -> hash of the chapter text the digest and vectors were made from (stale check, no useless re-embedding)
+  stale       boolean            -> the chapter changed after the digest
+  emb_summary vector or float[]  -> embedding of summary + key points + concept labels (find ideas)
+  emb_text    vector or float[]  -> embedding of the chapter text (find similar chapters and passages)
+  created_at, updated_at
+```
+`meta` example:
+```
+{ "concepts": [ {"label": "...", "kind": "concept|term|story|metaphor|thread", "definition": "...", "status": "introduced|open|resolved"} ],
+  "refers_to": [ {"chapter": 12, "concept": "..."} ],
+  "comments":  [ {"text": "link this in chapter 8", "at": "2026-12-03"} ],
+  "digest": {"version": 1, "model": "..."} }
+```
+- Good: one place per chapter, flexible, easy to read into the prompt, easy to export.
+- Watch: a concept's "used in" is awkward inside a JSON blob (query by concept). It is fine while a book has tens of chapters (read all rows, the spine is small); if it grows, add a small `book_concepts` table later without changing this one.
+- Embedding type: `vector(1536)` needs pgvector and its operators qualified in our schema-per-creator setup (check first); a float array in jsonb or `float8[]` with cosine in PHP works for tens or hundreds of chapters. Decide after checking pgvector on the server.
+
