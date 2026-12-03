@@ -103,6 +103,7 @@ class FlowRunnerTest extends TestCase
     public function test_a_failed_step_stops_the_run_and_redo_tries_it_again(): void
     {
         $runner = app(FlowRunner::class);
+        Http::swap(new \Illuminate\Http\Client\Factory); // drop the stub from setUp
         Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'bad']], 401)]);
         $run = $this->start(1, 'auto');
         $this->in(fn () => $runner->advanceAll($run));

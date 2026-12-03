@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Jobs\RefreshTokenJob;
 use App\Models\AccountToken;
 use App\Models\ConnectedAccount;
+use App\Models\Tenant;
+use App\Tenancy\CreatorDeletion;
 use App\Tenancy\Provisioner;
 use App\Tenancy\Tenancy;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +27,15 @@ class AccountsTest extends TestCase
         }
         app(Provisioner::class)->provision(self::ID);
         app(Tenancy::class)->run(self::ID, fn () => ConnectedAccount::query()->delete());
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::getDriverName() === 'pgsql') { // the throwaway schema must not outlive the test (creators:check flags it)
+            Tenant::where('creator_id', self::ID)->update(['status' => 'pending_deletion', 'purge_at' => now()->subMinute()]);
+            app(CreatorDeletion::class)->purgeDue();
+        }
+        parent::tearDown();
     }
 
     private function account(string $handle): ConnectedAccount

@@ -29,6 +29,6 @@ class SocialCleanup
         preg_match_all(self::EMOJI, $text, $emoji);
         $cta = array_filter((array) config('books.cta_phrases'), fn ($p) => mb_stripos($text, $p) !== false);
 
-        return array_slice(array_values(array_unique(array_merge($tags[0], $emoji[0], $cta))), 0, 5);
+        return array_slice(array_values(array_unique(array_merge($cta, $tags[0], $emoji[0]))), 0, 5);
     }
 }

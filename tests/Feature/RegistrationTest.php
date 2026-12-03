@@ -65,6 +65,6 @@ class RegistrationTest extends TestCase
         $this->get('/library')->assertRedirect('/login');
 
         $this->post('/login', ['email' => $this->email, 'password' => 'wrong-password'])->assertSessionHasErrors('email');
-        $this->post('/login', ['email' => $this->email, 'password' => 'a-long-password'])->assertRedirect('/');
+        $this->post('/login', ['email' => $this->email, 'password' => 'a-long-password'])->assertRedirect('/library');
     }
 }

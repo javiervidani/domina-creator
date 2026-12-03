@@ -20,7 +20,7 @@ class AiClientTest extends TestCase
 
         $this->assertSame('Better', AiClient::for('claude', 'k', 'm')->complete('s', 'u'));
         $this->assertSame('Hi', AiClient::for('grok', 'k', 'm')->complete('s', 'u'));
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'anthropic') && $r->hasHeader('x-api-key') && $r['system'] === 's');
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'anthropic') && $r->hasHeader('x-api-key') && $r['system'][0]['text'] === 's');
     }
 
     public function test_errors_explain_what_to_do_and_never_echo_the_key(): void
