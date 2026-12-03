@@ -3,6 +3,7 @@
 namespace App\Books;
 
 use App\Books\Steps\CheckStep;
+use App\Books\Steps\ContextStep;
 use App\Books\Steps\DraftStep;
 use App\Books\Steps\PlanStep;
 use App\Books\Steps\Step;
@@ -18,15 +19,21 @@ class Flows
 
     // Every step a flow can use: its label, who does it, and the class that runs it. Add a step here and in a flow above.
     public const STEPS = [
+        'context' => ['label' => 'Context', 'who' => 'platform', 'class' => ContextStep::class, 'skippable' => false],
         'plan' => ['label' => 'Plan', 'who' => 'ai', 'class' => PlanStep::class, 'skippable' => true],
         'draft' => ['label' => 'Draft', 'who' => 'ai', 'class' => DraftStep::class, 'skippable' => false],
         'check' => ['label' => 'Check', 'who' => 'platform', 'class' => CheckStep::class, 'skippable' => false],
     ];
 
-    /** A request that follows an earlier draft revises it, so the plan step is left out. @return array<string> */
-    public static function stepKeys(SourceProfile $profile, bool $revise): array
+    /** A request that follows an earlier draft revises it, so the plan and context steps are left out; context is also left out when the book has no memory yet. @return array<string> */
+    public static function stepKeys(SourceProfile $profile, bool $revise, bool $memory = false): array
     {
-        return array_values(array_filter(self::for($profile)['steps'], fn ($k) => ! ($revise && $k === 'plan')));
+        $steps = self::for($profile)['steps'];
+        if ($memory && ! $revise && $profile->size() === 'short') {
+            array_unshift($steps, 'context');
+        }
+
+        return array_values(array_filter($steps, fn ($k) => ! ($revise && $k === 'plan')));
     }
 
     public static function handler(string $key): Step

@@ -2,6 +2,7 @@
 
 namespace App\Books;
 
+use App\Books\Memory\Context;
 use App\Models\Book;
 use App\Models\BookDraft;
 use App\Models\BookRun;
@@ -24,7 +25,7 @@ class FlowRunner
         $revise = BookDraft::where('book_id', $book->id)->where('source_ids', $key)->where('status', 'ready')->exists();
         $run = BookRun::create(['book_id' => $book->id, 'source_content_id' => $ids[0], 'source_ids' => $key, 'mode' => $o['mode'], 'pauses' => implode(',', $o['pauses']),
             'prompt' => $o['prompt'], 'times' => $o['times'], 'use_style' => $o['use_style'], 'strip_social' => $o['strip_social'] ?? true]);
-        foreach (Flows::stepKeys(SourceProfile::of(SourceSet::text($ids, false)), $revise) as $i => $stepKey) {
+        foreach (Flows::stepKeys(SourceProfile::of(SourceSet::text($ids, false)), $revise, Context::available($book->id)) as $i => $stepKey) {
             BookRunStep::create(['run_id' => $run->id, 'position' => $i + 1, 'key' => $stepKey]);
         }
 

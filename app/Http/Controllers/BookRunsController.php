@@ -100,6 +100,17 @@ class BookRunsController extends Controller
         return response()->json(['saved' => true]);
     }
 
+    // The "Earlier in the book" notes can be edited while the run waits, before the plan or the draft uses them.
+    public function context(Request $request, BookRun $run)
+    {
+        $text = (string) $request->validate(['text' => ['present', 'nullable', 'string', 'max:6000']])['text'];
+        $step = BookRunStep::where('run_id', $run->id)->where('key', 'context')->where('status', 'done')->first();
+        abort_unless($step && BookRunStep::where('run_id', $run->id)->whereIn('key', ['plan', 'draft'])->where('status', 'pending')->exists(), 404);
+        $step->update(['output' => $text]);
+
+        return response()->json(['saved' => true]);
+    }
+
     private function done(Request $request, BookRun $run)
     {
         $this->go($request, $run->refresh());

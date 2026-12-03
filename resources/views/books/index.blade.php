@@ -35,6 +35,7 @@
             <div class="bk-ph"><h2>The book</h2><span class="muted" id="bk-count"></span></div>
             <div class="bk-pb" id="bk-rightbody"></div>
             {{-- Static (not redrawn while a run is going), so what the creator types is never lost. Filled once from /books/state. --}}
+            <details class="px-3 pb-2 border-top pt-2" id="bk-map"><summary class="small fw-semibold">Book map: what the book remembers</summary><div class="mt-2" id="bk-map-body"></div></details>
             <details class="bk-front px-3 pb-3 border-top pt-2">
                 <summary class="small fw-semibold">Front and back pages</summary>
                 <div class="d-grid gap-2 mt-2">
@@ -54,4 +55,5 @@
 <script src="{{ asset('js/books.js') }}?v={{ filemtime(public_path('js/books.js')) }}"></script>
 <script src="{{ asset('js/books-refine.js') }}?v={{ filemtime(public_path('js/books-refine.js')) }}"></script>
 <script src="{{ asset('js/books-related.js') }}?v={{ filemtime(public_path('js/books-related.js')) }}"></script>
+<script src="{{ asset('js/books-memory.js') }}?v={{ filemtime(public_path('js/books-memory.js')) }}"></script>
 @endsection

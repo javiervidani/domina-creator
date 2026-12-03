@@ -96,6 +96,7 @@
       return '<span class="bk-step ' + s.status + '" title="' + esc(s.who === 'ai' ? 'AI step' : 'Platform step') + '"><b>' + ICON[s.status] + '</b> ' + esc(s.label) + '</span>';
     }).join('');
     var h = '<div class="bk-run"><div class="bk-steps">' + steps + (r.status === 'running' || r.status === 'waiting' ? '<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-run="stop" data-id="' + r.id + '">Stop</button>' : '') + '</div>';
+    h += window.Bk.memory ? window.Bk.memory.contextBox(r) : '';
     var plan = r.steps.filter(function (s) { return s.key === 'plan' && s.status === 'done'; })[0], draftPending = r.steps.some(function (s) { return s.key === 'draft' && s.status === 'pending'; });
     if (plan && draftPending) {
       h += '<div class="small muted mt-2">Plan: edit it if you like, the draft will follow it.</div><textarea class="form-control form-control-sm" rows="6" dir="auto" data-plan="' + r.id + '">' + esc(S.plan[r.id] != null ? S.plan[r.id] : plan.plan) + '</textarea>';

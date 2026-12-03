@@ -92,7 +92,7 @@ class BooksController extends Controller
             return ['id' => $run->id, 'prompt' => $run->prompt, 'times' => $run->times, 'mode' => $run->mode, 'status' => $run->status, 'error' => $run->error,
                 'steps' => $steps->map(fn ($s) => ['key' => $s->key, 'label' => Flows::STEPS[$s->key]['label'], 'who' => Flows::STEPS[$s->key]['who'], 'skippable' => Flows::STEPS[$s->key]['skippable'],
                     'status' => $s->status, 'error' => $s->error,
-                    'plan' => $s->key === 'plan' ? $s->output : null, 'check' => $s->key === 'check' && $s->output ? json_decode($s->output, true) : null]),
+                    'plan' => $s->key === 'plan' ? $s->output : null, 'context' => $s->key === 'context' ? $s->output : null, 'check' => $s->key === 'check' && $s->output ? json_decode($s->output, true) : null]),
                 'draft' => $draft ? ['paragraphs' => $draft->body ? Refiner::paragraphs($draft->body) : [], 'refinement' => $this->refinement($draft), 'id' => $draft->id, 'status' => $draft->status, 'body' => $draft->body, 'style_note' => $draft->style_note, 'saved' => (bool) $draft->saved_content_id,
                     'gaps' => $draft->body ? count(PromptBuilder::gaps($draft->body)) : 0, 'words' => $draft->body ? SourceProfile::countWords($draft->body) : 0, 'title' => $source->title] : null];
         });
