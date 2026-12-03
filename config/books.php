@@ -11,6 +11,10 @@ return [
     'max_sources' => 10,        // posts that can be joined into one chapter
     'max_source_words' => 1500, // longer than this is a lecture or podcast: a different flow, not built yet
     'history_pairs' => 3,       // earlier asks and drafts sent back to the AI so it can revise
+    'embedding_model' => 'text-embedding-3-small', // OpenAI; used only to find similar posts
+    'embedding_dims' => 384,      // smaller than the default 1536: cheaper to store and to compare, enough for posts
+    'related_threshold' => 0.45,  // how alike two posts must be to be suggested together (0 to 1)
+    'related_pool' => 400,        // newest posts looked at when suggesting groups
     'daily_drafts' => 40,       // protects the creator's key
     // Headings of the pages the platform adds around the chapters, in the book's language.
     'labels' => [

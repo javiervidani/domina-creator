@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Ai\AiUsage;
+use App\Ai\Embedder;
+use App\Books\PostIndex;
 use App\Media\ImageKeeper;
 use App\Models\AiKey;
 use App\Models\ContentCopy;
@@ -28,6 +30,7 @@ class SettingsController extends Controller
             'providers' => AiProviders::ALL,
             'style' => StyleData::forView(),
             'usage' => AiUsage::recent(7),
+            'similar' => ['key' => Embedder::key() !== null, 'on' => PostIndex::enabled(), 'asked' => Setting::flag('embeddings_enabled'), 'waiting' => PostIndex::enabled() ? PostIndex::remaining() : 0],
             'pictures' => ['on' => ImageKeeper::enabled(), 'bytes' => ImageKeeper::used(), 'count' => ContentCopy::whereNotNull('kept_path')->count()],
         ]);
     }

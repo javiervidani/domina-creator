@@ -63,7 +63,7 @@ class FlowRunnerTest extends TestCase
         return $this->in(fn () => app(FlowRunner::class)->start(Book::first(), (array) $source, ['mode' => $mode, 'pauses' => $pauses, 'prompt' => 'Develop it', 'times' => 3, 'use_style' => false]));
     }
 
-    private function status(BookRun $run): string
+    private function runState(BookRun $run): string
     {
         return $this->in(fn () => BookRun::find($run->id)->status.':'.BookRunStep::where('run_id', $run->id)->orderBy('position')->pluck('status')->implode(','));
     }
@@ -74,17 +74,17 @@ class FlowRunnerTest extends TestCase
         $step = $this->start(1, 'step');
         $this->assertSame('running', $step->status);
         $this->in(fn () => $runner->advanceAll($step));
-        $this->assertSame('waiting:done,pending,pending', $this->status($step));
+        $this->assertSame('waiting:done,pending,pending', $this->runState($step));
         $this->in(fn () => $runner->proceed($step->refresh()));
         $this->in(fn () => $runner->advanceAll($step));
-        $this->assertSame('waiting:done,done,pending', $this->status($step));
+        $this->assertSame('waiting:done,done,pending', $this->runState($step));
         $this->in(fn () => $runner->proceed($step->refresh()));
         $this->in(fn () => $runner->advanceAll($step));
-        $this->assertSame('done:done,done,done', $this->status($step));
+        $this->assertSame('done:done,done,done', $this->runState($step));
 
         $auto = $this->start(2, 'auto');
         $this->in(fn () => $runner->advanceAll($auto));
-        $this->assertSame('done:done,done,done', $this->status($auto));
+        $this->assertSame('done:done,done,done', $this->runState($auto));
     }
 
     public function test_auto_pauses_only_where_asked_and_stop_is_final(): void
@@ -92,12 +92,12 @@ class FlowRunnerTest extends TestCase
         $runner = app(FlowRunner::class);
         $run = $this->start(3, 'auto', ['plan']);
         $this->in(fn () => $runner->advanceAll($run));
-        $this->assertSame('waiting:done,pending,pending', $this->status($run));
+        $this->assertSame('waiting:done,pending,pending', $this->runState($run));
 
         $other = $this->start(1, 'auto');
         $this->in(fn () => $runner->stop($other));
         $this->in(fn () => $runner->advanceAll($other));
-        $this->assertSame('stopped:pending,pending,pending', $this->status($other));
+        $this->assertSame('stopped:pending,pending,pending', $this->runState($other));
     }
 
     public function test_a_failed_step_stops_the_run_and_redo_tries_it_again(): void
@@ -106,14 +106,14 @@ class FlowRunnerTest extends TestCase
         Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'bad']], 401)]);
         $run = $this->start(1, 'auto');
         $this->in(fn () => $runner->advanceAll($run));
-        $this->assertSame('failed:failed,pending,pending', $this->status($run));
+        $this->assertSame('failed:failed,pending,pending', $this->runState($run));
 
         app()->forgetInstance(\Illuminate\Http\Client\Factory::class);
         \Illuminate\Support\Facades\Facade::clearResolvedInstance(\Illuminate\Http\Client\Factory::class);
         Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'ok']]]])]);
         $this->in(fn () => $runner->redo($run->refresh()));
         $this->in(fn () => $runner->advanceAll($run));
-        $this->assertSame('done:done,done,done', $this->status($run));
+        $this->assertSame('done:done,done,done', $this->runState($run));
     }
 
     public function test_a_run_held_by_another_runner_is_left_alone(): void
@@ -122,7 +122,7 @@ class FlowRunnerTest extends TestCase
         $this->in(fn () => BookRun::whereKey($run->id)->update(['locked_until' => now()->addMinutes(3)]));
 
         $this->assertFalse($this->in(fn () => app(FlowRunner::class)->advance($run->refresh())));
-        $this->assertSame('running:pending,pending,pending', $this->status($run));
+        $this->assertSame('running:pending,pending,pending', $this->runState($run));
     }
 
     public function test_several_posts_are_joined_into_one_run_with_one_plan_and_one_draft(): void
@@ -131,7 +131,7 @@ class FlowRunnerTest extends TestCase
         $run = $this->start([3, 1, 2], 'auto');
         $this->in(fn () => $runner->advanceAll($run));
 
-        $this->assertSame('done:done,done,done', $this->status($run));
+        $this->assertSame('done:done,done,done', $this->runState($run));
         $this->assertSame('3,1,2', $this->in(fn () => BookRun::find($run->id)->source_ids));
         $this->assertSame('3,1,2', $this->in(fn () => \App\Models\BookDraft::where('run_id', $run->id)->value('source_ids')));
         Http::assertSent(fn ($r) => str_contains($r['messages'][1]['content'], "Text of post 3\n\n---\n\nText of post 1\n\n---\n\nText of post 2")
@@ -141,7 +141,7 @@ class FlowRunnerTest extends TestCase
         // The same posts again revise the draft (no new plan); a different set starts fresh.
         $again = $this->start([3, 1, 2], 'auto');
         $other = $this->start([1, 2], 'auto');
-        $this->assertSame('running:pending,pending', $this->status($again));
-        $this->assertSame('running:pending,pending,pending', $this->status($other));
+        $this->assertSame('running:pending,pending', $this->runState($again));
+        $this->assertSame('running:pending,pending,pending', $this->runState($other));
     }
 }

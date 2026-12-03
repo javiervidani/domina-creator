@@ -38,7 +38,7 @@ class LibraryTest extends TestCase
         return app(Tenancy::class)->run(self::ID, $fn);
     }
 
-    private function seed(): array
+    private function seedPosts(): array
     {
         $a = ConnectedAccount::create(['platform' => 'instagram', 'external_id' => 'a', 'handle' => 'a']);
         $b = ConnectedAccount::create(['platform' => 'youtube', 'external_id' => 'b', 'handle' => 'b']);
@@ -57,7 +57,7 @@ class LibraryTest extends TestCase
     public function test_filters_narrow_the_list(): void
     {
         $this->inCreator(function () {
-            [$a, $b] = $this->seed();
+            [$a, $b] = $this->seedPosts();
 
             $this->assertSame(3, LibraryQuery::build([])->count());
             $this->assertSame(1, LibraryQuery::build(['q' => 'light'])->count());
@@ -72,7 +72,7 @@ class LibraryTest extends TestCase
     public function test_combine_makes_a_draft_with_the_selected_items_as_ordered_parts(): void
     {
         $this->inCreator(function () {
-            [, , $one, $two] = $this->seed();
+            [, , $one, $two] = $this->seedPosts();
 
             $combined = app(Combiner::class)->combine([$two->id, $one->id]);
 
@@ -88,7 +88,7 @@ class LibraryTest extends TestCase
     public function test_tagging_twice_does_not_duplicate(): void
     {
         $this->inCreator(function () {
-            [, , $one] = $this->seed();
+            [, , $one] = $this->seedPosts();
             $tag = Tag::create(['name' => 'morning']);
 
             $one->tags()->syncWithoutDetaching([$tag->id]);

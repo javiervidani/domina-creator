@@ -43,6 +43,18 @@
 </div>
 <div class="small text-muted mt-2">The model list comes from the provider when you press Test key. Pick one, or type a name.</div>
 
+<h2 class="h6 mt-4">Similar posts</h2>
+<div class="small text-muted mb-2">Suggests which posts belong together for a chapter. Each post's title and text (without hashtags and emojis, first 2,000 characters) is sent once to OpenAI to make a small list of numbers; it is kept here and never exported. It uses your OpenAI key and costs a few cents for hundreds of posts.</div>
+@if (! $similar['key'])
+    <div class="small text-muted">Add and turn on an OpenAI key above to use this.</div>
+@else
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <form method="post" action="{{ route('similar.toggle') }}">@csrf<input type="hidden" name="on" value="{{ $similar['asked'] ? 0 : 1 }}"><button class="btn btn-sm {{ $similar['asked'] ? 'btn-outline-secondary' : 'btn-primary' }} rounded-pill">{{ $similar['asked'] ? 'Turn off' : 'Turn on' }}</button></form>
+        <span class="pill {{ $similar['on'] ? 'good' : '' }}">{{ $similar['on'] ? 'On' : 'Off' }}</span>
+        @if ($similar['on'])<span class="small text-muted">{{ $similar['waiting'] ? $similar['waiting'].' posts waiting to be indexed (runs in the background; open Books and press Index now to start sooner)' : 'All posts are indexed.' }}</span>@endif
+    </div>
+@endif
+
 <h2 class="h6 mt-4">Use of your keys, last 7 days</h2>
 @if ($usage->isEmpty())
     <div class="small text-muted">Nothing yet. Each AI call adds a row: calls and tokens only, never any text.</div>

@@ -115,3 +115,10 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 - **Checked** on a local PostgreSQL 16 with fake AI answers and in a real browser: each kind's Plan and Draft prompt holds its own layer and never the other's; the four extra actions insert right after the chosen paragraph; switching the kind changes the quick prompts and the paragraph buttons and survives a refresh.
 - **Not built:** pages around the chapters that depend on the kind (dedication, epilogue, "how to use this book"; the introduction and about boxes serve for now), a Check rule per kind, a kind chosen per chapter.
 
+## Built (2026-12-06): Related posts
+- **What it does:** under the Material search, "Similar posts" suggests posts like the ticked ones (with a % and **Tick these**), and **Suggest groups** shows themes with **Tick these N**. Reading it costs nothing: it compares stored numbers, no AI call.
+- **Opt in:** Settings, AI keys, "Similar posts" (needs an enabled OpenAI key). Off by default: until it is turned on nothing is sent. The post title and text (without hashtags and emojis, first 2,000 characters) go to OpenAI `text-embedding-3-small` (384 numbers), once per post and again only if the text changes (sha1 of the cleaned text). New posts are indexed after a sync; **Index now** on the Books page does one batch at once and queues the rest.
+- **Code:** `App\Ai\Embedder`, `App\Books\{Vectors, PostIndex, Related}`, `App\Jobs\IndexPostsJob`, `BookRelatedController`, `public/js/books-related.js`. Table `post_embeddings` (jsonb, in `CreatorExport::SKIP_TABLES`, rebuilt on demand). Numbers in `config/books.php` (`embedding_*`, `related_threshold` 0.45, `related_pool` 400).
+- **pgvector later:** the column is plain jsonb and the comparison is done in PHP, fine for a few hundred posts. If the library grows, swap the column for `vector(384)` (check which schema holds the type: `public` is not in a creator's search path) and move `Vectors::nearest` into SQL.
+- **Tests:** `RelatedPostsTest` (off by default, index once, re-index on change, similar and groups, a failed call explained).
+

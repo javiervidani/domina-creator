@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Books\PostIndex;
 use App\Import\AccountImporter;
 use App\Media\ImageKeeper;
 use App\Models\ContentCopy;
@@ -52,6 +53,9 @@ class SyncAccountJob extends CreatorJob
                 foreach (ContentCopy::whereIn('content_id', $counts['new_ids'])->where('is_origin', true)->pluck('id') as $copyId) {
                     $this->later(new KeepImageJob($this->creatorId, $copyId));
                 }
+            }
+            if ($counts['new_ids'] && PostIndex::enabled()) { // new posts join the similar-posts index
+                $this->later(new IndexPostsJob($this->creatorId));
             }
         } catch (PlatformException $e) {
             // Also in the log so /ops/logs shows it. Account id and creator only; the message never holds the token.

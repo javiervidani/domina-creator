@@ -2,7 +2,7 @@
 @section('title', 'Books')
 @section('content')
 {{-- One page, three parts: material and prompts (left), chat with the AI (middle), the book (right). Everything is filled by public/js/books.js from /books/state. --}}
-<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'exports' => url('books/export'), 'details' => url('books/details'), 'chapters' => url('books/chapters')]) }}">
+<div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'exports' => url('books/export'), 'details' => url('books/details'), 'chapters' => url('books/chapters'), 'related' => url('books/related')]) }}">
     <div class="bk-bar">
         <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span>
         <div class="bk-prog" id="bk-prog"></div>
@@ -17,6 +17,7 @@
         <section class="bk-panel" id="bk-left" aria-label="Material and prompts">
             <div class="bk-ph"><h2>Material</h2><span class="muted">pick a post</span></div>
             <div class="px-3 pb-2"><input type="search" id="bk-q" class="form-control form-control-sm" placeholder="Search your posts" dir="auto" aria-label="Search posts"></div>
+            <div class="px-3 pb-2" id="bk-related"></div>
             <div class="bk-pb" id="bk-leftbody"></div>
         </section>
         <section class="bk-panel show" id="bk-mid" aria-label="Chat with the AI">
@@ -52,4 +53,5 @@
 </div>
 <script src="{{ asset('js/books.js') }}?v={{ filemtime(public_path('js/books.js')) }}"></script>
 <script src="{{ asset('js/books-refine.js') }}?v={{ filemtime(public_path('js/books-refine.js')) }}"></script>
+<script src="{{ asset('js/books-related.js') }}?v={{ filemtime(public_path('js/books-related.js')) }}"></script>
 @endsection

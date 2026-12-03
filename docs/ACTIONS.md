@@ -31,6 +31,8 @@ Who: **Owner** = needs you (server, accounts, live tests). **Claude** = code or 
 - [ ] Step 14: the kept picture also reaches Telegram (it is uploaded, not linked).
 - [ ] Step 17: "In my style" Rewrite with a saved guide, compare with it unticked, and check the panel names what was used. Try a larger OpenAI model (Test key, then pick from the list).
 
+- [ ] Related posts: Settings, AI keys, turn on Similar posts (needs the OpenAI key), then Books, Index now, tick a post and look at the suggestions and Suggest groups. Does the 0.45 threshold feel right for your posts (`related_threshold` in `config/books.php`)?
+
 ## 4. Next features (Claude, when you decide)
 - [ ] **Speech to text** (BACKLOG, owner is still thinking about the flow, 2026-11-25). Idea so far: hosted Whisper with the creator's own key; Instagram videos sent by their link (short reels fit about 25 MB); YouTube videos with no captions by a "Transcribe a file" upload (no downloading from YouTube); audio never stored; the result lands in the Transcript card.
 - [ ] **Style retrieval** (step 17 part 3): examples picked by topic with pgvector. Only worth it with a large library. Needs the extension check described in `docs/steps/17-my-style.md`.

@@ -20,7 +20,7 @@
   }
   // The AI marks gaps for the creator's own stories as [[note]]; they are highlighted so none is missed.
   function marked(t) { return esc(t).replace(/\[\[(.+?)\]\]/gs, '<mark>[$1]</mark>'); }
-  window.Bk = { S: S, api: api, esc: esc, num: num, marked: marked, urls: urls, load: function () { return load(); } };
+  window.Bk = { S: S, api: api, esc: esc, num: num, marked: marked, urls: urls, load: function () { return load(); }, redrawLeft: function () { drawLeft(S.d); } };
   function runUrl(id, what) { return urls.runs + '/' + id + '/' + what; }
 
   function load() {
