@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use App\Ai\AiException;
+use App\Ai\Embedder;
+use App\Books\Export\BookManuscript;
 use App\Books\FlowRunner;
+use App\Books\Memory\ChapterRefs;
+use App\Books\Memory\Checks;
+use App\Books\PostIndex;
 use App\Books\Memory\Context;
 use App\Books\Memory\Digester;
 use App\Models\AiKey;
@@ -14,6 +19,7 @@ use App\Models\BookRunStep;
 use App\Models\Content;
 use App\Models\Creator;
 use App\Models\CreatorMember;
+use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\CreatorDeletion;
@@ -149,6 +155,56 @@ class BookMemoryTest extends TestCase
             app(Digester::class)->run($ch);
             $ch->delete();
             $this->assertSame(0, BookMemory::count());
+        });
+    }
+
+    public function test_a_reference_is_a_token_that_becomes_the_chapter_number_wherever_the_chapter_moves(): void
+    {
+        $this->in(function () {
+            $a = $this->chapter('Sleep', 'Sleep text.', 1);
+            $b = $this->chapter('Money', 'As we saw in '.ChapterRefs::token($a->id).', rest matters. Also '.ChapterRefs::token(9999).' is gone.', 2);
+            $manuscript = fn () => collect(BookManuscript::of(Book::first())['chapters'])->firstWhere('title', 'Money')['paras'][0];
+            $this->assertSame('As we saw in פרק 1, rest matters. Also is gone.', $manuscript());
+            $a->update(['position' => 3]); // moved to the end
+            $this->assertSame('As we saw in פרק 2, rest matters. Also is gone.', $manuscript());
+            $this->assertSame([9999], ChapterRefs::unknown((string) Content::find($b->content_id)->master_text, ChapterRefs::numbers($b->book_id)));
+        });
+    }
+
+    public function test_the_check_reports_repeated_phrases_and_open_threads(): void
+    {
+        $this->in(function () {
+            $text = 'rest is where the body repairs itself every single night so protect it';
+            app(Digester::class)->run($this->chapter('Sleep', $text.' and more words here.', 1));
+            $check = Checks::of('Today I will say that '.$text.' again.', Book::first()->id);
+            $this->assertSame(1, $check['overlap'][0]['n']);
+            $this->assertGreaterThanOrEqual(20, $check['overlap'][0]['percent']);
+            $this->assertSame(1, $check['open_threads']);
+            $this->assertSame([], Checks::of('Nothing alike at all in this draft of words.', Book::first()->id)['overlap']);
+        });
+    }
+
+    public function test_paragraphs_are_found_by_meaning_when_similar_posts_is_on(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['api.openai.com/v1/embeddings' => fn (Request $r) => Http::response(['data' => collect($r['input'])->map(function ($t, $i) {
+            $v = array_fill(0, 384, 0.0);
+            foreach (preg_split('/\W+/u', mb_strtolower($t), -1, PREG_SPLIT_NO_EMPTY) as $w) {
+                $v[crc32($w) % 384] += 1;
+            }
+            $len = sqrt(array_sum(array_map(fn ($x) => $x * $x, $v))) ?: 1;
+
+            return ['index' => $i, 'embedding' => array_map(fn ($x) => $x / $len, $v)];
+        })->all(), 'usage' => ['prompt_tokens' => 5]]), 'api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => json_encode(self::NOTES)]]]])]);
+        $this->in(function () {
+            Setting::put('embeddings_enabled', true);
+            Content::whereKey(1)->update(['master_text' => 'sleep rest night bed dream calm quiet']);
+            app(PostIndex::class)->run(app(Embedder::class));
+            app(Digester::class)->run($this->chapter('Sleep', "Money budget price cost savings plan for the month ahead and the year.\n\nSleep rest night bed dream calm quiet pillow and a dark room for the whole night.", 1));
+            $block = app(Context::class)->block(Book::first()->id, [1]);
+            $this->assertStringContainsString('Passages from earlier chapters that may connect', $block);
+            $this->assertStringContainsString('(chapter 1) Sleep rest night', $block);
+            $this->assertStringNotContainsString('Money budget price cost savings plan for', substr($block, strpos($block, 'Passages'), strpos($block, 'Left open') - strpos($block, 'Passages')));
         });
     }
 }

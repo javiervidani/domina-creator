@@ -30,14 +30,17 @@ class Context
         if ($rows->isEmpty()) {
             return '';
         }
-        $spine = $rows->map(fn ($m) => $m->n.'. '.$m->title.': '.mb_substr((string) $m->summary, 0, 160))->implode("\n");
+        $spine = $rows->map(fn ($m) => $m->n.'. '.$m->title.' '.ChapterRefs::token($m->ch).': '.mb_substr((string) $m->summary, 0, 160))->implode("\n");
         $near = $this->related($rows, $sourceIds);
         $ideas = $near->flatMap(fn ($m) => collect($m->meta['concepts'] ?? [])->map(fn ($c) => $c['term'].': '.$c['note'].' (chapter '.$m->n.')'));
         $open = $rows->flatMap(fn ($m) => collect($m->meta['threads'] ?? [])->map(fn ($t) => $t.' (chapter '.$m->n.')'));
         $notes = $near->flatMap(fn ($m) => collect($m->meta['comments'] ?? [])->map(fn ($t) => $t.' (chapter '.$m->n.')'));
 
-        return trim("The book so far:\n".$spine
+        $passages = collect($this->passages($bookId, $sourceIds, $rows))->map(fn ($p) => '(chapter '.$p['n'].') '.str_replace("\n", ' ', $p['text']));
+
+        return trim("To point back to a chapter, write its token exactly as shown (like {{ch:12}}); it becomes \"chapter 3\" in the book. Never type a chapter number.\n\nThe book so far:\n".$spine
             .$this->section('Ideas from related chapters', $ideas->take(self::ITEMS))
+            .$this->section('Passages from earlier chapters that may connect', $passages)
             .$this->section('Left open by earlier chapters', $open->take(3))
             .$this->section("The author's notes", $notes->take(3))
             .$this->ending($rows->last()));
@@ -65,12 +68,12 @@ class Context
     }
 
     /** @return Collection<int, BookMemory> in book order */
-    private function rows(int $bookId): Collection
+    public function rows(int $bookId): Collection
     {
         // title, text and n (the chapter's number in the book now) are added for the notes; they are not columns of the memory table
         return BookMemory::join('book_chapters', 'book_chapters.id', '=', 'book_memory.chapter_id')->join('contents', 'contents.id', '=', 'book_chapters.content_id')
             ->where('book_memory.book_id', $bookId)->where('book_memory.status', 'ready')->whereNull('contents.deleted_at')->orderBy('book_chapters.position')
-            ->get(['book_memory.*', 'contents.title as title', 'contents.master_text as text'])->values()->each(fn ($m, $i) => $m->n = $i + 1);
+            ->get(['book_memory.*', 'book_chapters.id as ch', 'contents.title as title', 'contents.master_text as text'])->values()->each(fn ($m, $i) => $m->n = $i + 1);
     }
 
     // Most alike by the stored summary embeddings; chapters without one rank after, newest first.
@@ -81,6 +84,13 @@ class Context
         $score = fn ($m) => $query && $m->emb_summary ? Vectors::dot($query, $m->emb_summary) : -1;
 
         return $rows->sortByDesc(fn ($m) => $score($m) * 1000 + $m->n)->take(self::RELATED)->values();
+    }
+
+    private function passages(int $bookId, array $sourceIds, Collection $rows): array
+    {
+        $have = $sourceIds ? PostIndex::vectors($sourceIds) : [];
+
+        return $have ? app(Chunks::class)->nearest($bookId, Vectors::centroid(array_values($have)), $rows->pluck('n', 'ch')->all(), 3) : [];
     }
 
     private function section(string $title, Collection $items): string

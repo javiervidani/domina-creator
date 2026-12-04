@@ -3,6 +3,7 @@
 namespace App\Books\Export;
 
 use App\Ai\PromptBuilder;
+use App\Books\Memory\ChapterRefs;
 use App\Books\Refiner;
 use App\Models\Book;
 use App\Models\BookChapter;
@@ -18,10 +19,12 @@ class BookManuscript
     public static function of(Book $book): array
     {
         $contents = Content::whereIn('id', BookChapter::where('book_id', $book->id)->pluck('content_id'))->get()->keyBy('id');
-        $chapters = BookChapter::where('book_id', $book->id)->orderBy('position')->orderBy('id')->get()->map(function ($ch) use ($contents) {
+        $numbers = ChapterRefs::numbers($book->id);
+        $word = (config('books.labels.'.$book->language) ?? config('books.labels.en'))['chapter'];
+        $chapters = BookChapter::where('book_id', $book->id)->orderBy('position')->orderBy('id')->get()->map(function ($ch) use ($contents, $numbers, $word) {
             $c = $contents[$ch->content_id] ?? null;
 
-            return $c ? ['title' => $c->title, 'paras' => Refiner::paragraphs($c->master_text), 'gaps' => count(PromptBuilder::gaps($c->master_text))] : null;
+            return $c ? ['title' => $c->title, 'paras' => array_map(fn ($p) => ChapterRefs::resolve($p, $numbers, $word), Refiner::paragraphs($c->master_text)), 'gaps' => count(PromptBuilder::gaps($c->master_text))] : null;
         })->filter()->values()->all();
 
         return ['title' => $book->title, 'subtitle' => $book->subtitle ?: null, 'author' => $book->author ?: null, 'lang' => $book->language,

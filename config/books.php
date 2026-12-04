@@ -14,12 +14,13 @@ return [
     'embedding_model' => 'text-embedding-3-small', // OpenAI; used only to find similar posts
     'embedding_dims' => 384,      // smaller than the default 1536: cheaper to store and to compare, enough for posts
     'related_threshold' => 0.45,  // how alike two posts must be to be suggested together (0 to 1)
+    'chunk_threshold' => 0.3,     // how close a paragraph of an earlier chapter must be to be shown to a new chapter
     'related_pool' => 400,        // newest posts looked at when suggesting groups
     'daily_drafts' => 40,       // protects the creator's key
     // Headings of the pages the platform adds around the chapters, in the book's language.
     'labels' => [
-        'he' => ['contents' => 'תוכן העניינים', 'intro' => 'הקדמה', 'about' => 'על המחבר/ת'],
-        'en' => ['contents' => 'Contents', 'intro' => 'Introduction', 'about' => 'About the author'],
+        'he' => ['chapter' => 'פרק', 'contents' => 'תוכן העניינים', 'intro' => 'הקדמה', 'about' => 'על המחבר/ת'],
+        'en' => ['chapter' => 'chapter', 'contents' => 'Contents', 'intro' => 'Introduction', 'about' => 'About the author'],
     ],
     // Added to the Plan and Draft prompts when several posts are joined into one chapter.
     'join_rule' => "The source is {count} separate posts, separated by lines of ---. Weave them into ONE chapter: find what connects them, put the ideas in an order that flows, merge points they share instead of repeating them, and write transitions between the parts. It is one chapter with one voice, not {count} posts one after the other.",

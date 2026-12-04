@@ -19,7 +19,7 @@
       .then(function (r) { return r.json().then(function (j) { j.ok = r.ok; return j; }); });
   }
   // The AI marks gaps for the creator's own stories as [[note]]; they are highlighted so none is missed.
-  function marked(t) { return esc(t).replace(/\[\[(.+?)\]\]/gs, '<mark>[$1]</mark>'); }
+  function marked(t) { return esc(t).replace(/\[\[(.+?)\]\]/gs, '<mark>[$1]</mark>').replace(/\{\{ch:\d+\}\}/g, '<span class="pill blue">→ chapter</span>'); }
   window.Bk = { S: S, api: api, esc: esc, num: num, marked: marked, urls: urls, load: function () { return load(); }, redrawLeft: function () { drawLeft(S.d); } };
   function runUrl(id, what) { return urls.runs + '/' + id + '/' + what; }
 
@@ -89,6 +89,7 @@
     if (c.target && (c.words < c.target * 0.75 || c.words > c.target * 1.25)) warn.push(num(c.words) + ' words, the target was about ' + num(c.target));
     if (c.foreign && c.foreign.length) warn.push('foreign words: ' + c.foreign.join(', '));
     if (c.social && c.social.length) warn.push('left from the post: ' + c.social.join(' '));
+    if (window.Bk.memory) warn = warn.concat(window.Bk.memory.warn(c));
     return warn.length ? '<div class="small text-warning-emphasis">Check: ' + esc(warn.join(' · ')) + '</div>' : '<div class="small text-success">Check: length fits, no gaps, no foreign words.</div>';
   }
   function runCard(r) {

@@ -43,6 +43,7 @@ class Digester
                 'comments' => $meta['comments'] ?? [], 'digest' => ['model' => $model, 'at' => now()->toIso8601String()]]]);
         $this->embed($memory, $notes['summary'], $content->master_text);
         $memory->save();
+        app(Chunks::class)->index($chapter, $content->master_text);
 
         return $memory;
     }

@@ -8,7 +8,9 @@
   var lines = function (t) { return t.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
 
   // Before the plan: the notes on earlier chapters this chapter will be written with. Edited here, saved as you type.
-  Bk.memory = { contextBox: function (r) {
+  Bk.memory = { warn: function (c) { // what the Check step found by comparing the draft with the earlier chapters
+    return (c.overlap || []).map(function (o) { return 'about ' + o.percent + '% of the phrases are also in chapter ' + o.n; }).concat(c.refs_unknown ? [c.refs_unknown + ' reference(s) to a chapter that is not in the book'] : []);
+  }, contextBox: function (r) {
     var s = r.steps.filter(function (x) { return x.key === 'context' && x.status === 'done'; })[0], next = r.steps.some(function (x) { return (x.key === 'plan' || x.key === 'draft') && x.status === 'pending'; });
     if (!s || !next || r.status !== 'waiting' || s.context == null) return '';
     return '<div class="small muted mt-2">Earlier in the book: the notes the AI will write with. Edit or clear them if you like.</div><textarea class="form-control form-control-sm" rows="6" dir="auto" data-ctx="' + r.id + '">' + esc(ctx[r.id] != null ? ctx[r.id] : s.context) + '</textarea>';
