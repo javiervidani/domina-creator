@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Books\Outline\Builder;
 use App\Books\Outline\Outliner;
 use App\Models\AiKey;
 use App\Models\Book;
+use App\Models\BookChapter;
 use App\Models\BookOutline;
 use App\Models\Content;
 use App\Models\Creator;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Tenancy\CreatorDeletion;
 use App\Tenancy\Provisioner;
 use App\Tenancy\Tenancy;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -104,5 +107,64 @@ class BookOutlineTest extends TestCase
         $this->assertSame('ready', $this->getJson(route('books.outline.data'))->json('status')); // an edit asks for approval again
         $this->putJson(route('books.outline.save'), ['chapters' => [['title' => 'A', 'posts' => [], 'treatment' => 'bad']]])->assertStatus(422);
         $this->get(route('books.outline'))->assertOk();
+    }
+
+    private function fakeAi(): void
+    {
+        Http::swap(new Factory);
+        Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'A chapter text with [[your own story]] in it.']]]])]);
+    }
+
+    private function runBuild(): void
+    {
+        for ($i = 0; $i < 40 && app(Builder::class)->tick(); $i++);
+    }
+
+    public function test_the_builder_makes_only_the_asked_number_of_chapters_in_order_and_flags_gaps(): void
+    {
+        $this->fakeAi();
+        $this->in(function () {
+            Outliner::store(Book::first(), 'P', [['title' => 'First', 'brief' => 'a', 'posts' => [1], 'treatment' => 'develop'], ['title' => 'Empty', 'brief' => '', 'posts' => [], 'treatment' => 'develop'],
+                ['title' => 'Second', 'brief' => 'b', 'posts' => [2], 'treatment' => 'keep'], ['title' => 'Third', 'brief' => 'c', 'posts' => [3], 'treatment' => 'develop']]);
+            app(Builder::class)->start(2);
+            $this->runBuild();
+            $rows = BookOutline::orderBy('position')->get();
+            $this->assertSame(['needs_you', 'needs_you', 'needs_you', 'planned'], $rows->pluck('status')->all()); // the gap in the text needs the creator
+            $this->assertNull($rows[1]->chapter_id); // no posts: nothing made, and it did not use up a chapter
+            $this->assertSame(['First', 'Second'], BookChapter::orderBy('position')->get()->map(fn ($c) => Content::find($c->content_id)->title)->all());
+            $this->assertStringContainsString('gap', $rows[0]->error);
+            $this->assertSame('finished', Builder::state()['status']);
+            $this->assertStringContainsString('Chapter title: First', Http::recorded()->map(fn ($r) => json_encode($r[0]->data()))->implode(' '));
+        });
+    }
+
+    public function test_stopping_puts_the_chapter_back_and_made_chapters_survive_a_new_outline(): void
+    {
+        $this->fakeAi();
+        $this->in(function () {
+            Outliner::store(Book::first(), 'P', [['title' => 'First', 'brief' => '', 'posts' => [1], 'treatment' => 'develop'], ['title' => 'Second', 'brief' => '', 'posts' => [2], 'treatment' => 'develop']]);
+            app(Builder::class)->start(1);
+            $this->runBuild();
+            $made = BookOutline::where('title', 'First')->first();
+            $this->assertNotNull($made->chapter_id);
+            Outliner::store(Book::first(), 'P2', [['id' => $made->id, 'title' => 'Changed', 'brief' => '', 'posts' => [3], 'treatment' => 'keep'], ['title' => 'New', 'brief' => '', 'posts' => [2], 'treatment' => 'keep']]);
+            $this->assertSame('First', $made->fresh()->title); // a made chapter is not edited from the outline
+            $this->assertSame(['First', 'New'], BookOutline::orderBy('position')->pluck('title')->all());
+            app(Builder::class)->start(1);
+            app(Builder::class)->tick();
+            $this->assertSame('running', BookOutline::where('title', 'New')->value('status'));
+            app(Builder::class)->stop();
+            $this->assertSame('planned', BookOutline::where('title', 'New')->value('status'));
+            $this->assertSame('stopped', Builder::state()['status']);
+        });
+    }
+
+    public function test_the_outline_cannot_change_while_the_book_is_being_made(): void
+    {
+        $this->in(fn () => Builder::put('building', 2));
+        $this->putJson(route('books.outline.save'), ['chapters' => []])->assertStatus(422);
+        $this->postJson(route('books.build.start'), ['count' => 2])->assertStatus(422);
+        $this->in(fn () => Builder::put('idle'));
+        $this->postJson(route('books.build.start'), ['count' => 2])->assertStatus(422); // not approved yet
     }
 }

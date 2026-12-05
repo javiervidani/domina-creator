@@ -27,10 +27,16 @@ class Outliner
         return Content::where('kind', 'post')->orderByDesc('my_voice')->orderByDesc('id')->limit((int) config('books.outline_pool'))->get(['id', 'title', 'master_text']);
     }
 
+    /** @return array<int> posts that are already in a chapter that was made */
+    public static function madeIds(Book $book): array
+    {
+        return BookOutline::where('book_id', $book->id)->whereNotNull('chapter_id')->get()->flatMap->postIds()->all();
+    }
+
     public function propose(Book $book): void
     {
         $key = AiKey::usable() ?? throw new RuntimeException('Add an AI key first: Settings, AI keys.');
-        $pool = self::pool();
+        $pool = self::pool()->reject(fn ($c) => in_array($c->id, self::madeIds($book), true))->values();
         $pool->isNotEmpty() or throw new RuntimeException('There are no posts to plan a book from yet.');
         $list = $pool->map(fn ($c) => $c->id.' | '.mb_substr(trim($c->title), 0, 80).' | '.mb_substr((string) preg_replace('/\s+/u', ' ', $c->master_text), 0, 160).' | '.SourceProfile::countWords($c->master_text).' words')->implode("\n");
         $model = $key->default_model ?: AiProviders::ALL[$key->provider]['model'];
@@ -57,14 +63,20 @@ class Outliner
         return ['promise' => mb_substr(trim((string) ($json['promise'] ?? '')), 0, 300), 'chapters' => $chapters];
     }
 
-    /** Replaces the whole outline: it is small and edited as one piece. */
+    /** Replaces the outline, except chapters already made: those stay as they are and only change place. Each chapter may carry the id of a row it keeps. */
     public static function store(Book $book, string $promise, array $chapters): void
     {
         DB::transaction(function () use ($book, $promise, $chapters) {
-            BookOutline::where('book_id', $book->id)->delete();
-            foreach (array_values($chapters) as $i => $c) {
-                BookOutline::create(['book_id' => $book->id, 'position' => $i + 1, 'title' => $c['title'], 'brief' => $c['brief'] ?: null,
+            $made = BookOutline::where('book_id', $book->id)->whereNotNull('chapter_id')->get()->keyBy('id');
+            BookOutline::where('book_id', $book->id)->whereNull('chapter_id')->delete();
+            $kept = collect($chapters)->pluck('id')->filter()->all();
+            $order = $made->reject(fn ($r) => in_array($r->id, $kept, true))->sortBy('position')->all(); // made chapters the screen did not send stay first
+            foreach (array_values($chapters) as $c) {
+                $order[] = isset($c['id'], $made[$c['id']]) ? $made[$c['id']] : BookOutline::create(['book_id' => $book->id, 'position' => 0, 'title' => $c['title'], 'brief' => $c['brief'] ?: null,
                     'source_ids' => implode(',', $c['posts']), 'treatment' => $c['treatment']]);
+            }
+            foreach (array_values($order) as $i => $row) {
+                $row->update(['position' => $i + 1]);
             }
             Setting::putText('outline_promise', $promise);
         });

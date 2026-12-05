@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Books\FlowRunner;
+use App\Books\Outline\Builder;
 use App\Models\BookRun;
 use App\Models\Tenant;
 use App\Tenancy\Tenancy;
@@ -25,6 +26,7 @@ class AdvanceFlows extends Command
                     foreach (BookRun::where('status', 'running')->pluck('id') as $id) {
                         $runner->advanceAll(BookRun::find($id));
                     }
+                    app(Builder::class)->tick(); // the outline builder, when the creator started it
                 });
             } catch (Throwable $e) {
                 report($e); // one creator's problem must not stop the others
