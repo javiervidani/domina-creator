@@ -4,7 +4,7 @@
 {{-- One page, three parts: material and prompts (left), chat with the AI (middle), the book (right). Everything is filled by public/js/books.js from /books/state. --}}
 <div id="bk" data-token="{{ csrf_token() }}" data-urls="{{ json_encode(['state' => route('books.state'), 'chat' => route('books.chat'), 'draft' => url('books/drafts'), 'runs' => url('books/runs'), 'refinements' => url('books/refinements'), 'exports' => url('books/export'), 'details' => url('books/details'), 'chapters' => url('books/chapters'), 'related' => url('books/related')]) }}">
     <div class="bk-bar">
-        <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span>
+        <h1 class="h4 mb-0" dir="auto">{{ $book->title }}</h1><span class="pill warn">Draft</span><a href="{{ route('books.outline') }}" class="btn btn-sm btn-outline-primary rounded-pill">Plan the whole book</a>
         <div class="bk-prog" id="bk-prog"></div>
         <div class="d-flex gap-2 flex-wrap" id="bk-export"></div>
     </div>

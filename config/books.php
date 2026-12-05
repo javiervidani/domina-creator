@@ -16,6 +16,9 @@ return [
     'related_threshold' => 0.45,  // how alike two posts must be to be suggested together (0 to 1)
     'chunk_threshold' => 0.3,     // how close a paragraph of an earlier chapter must be to be shown to a new chapter
     'related_pool' => 400,        // newest posts looked at when suggesting groups
+    'outline_pool' => 150,        // newest posts (my voice first) the AI is shown when it proposes an outline
+    'outline_max_chapters' => 20,
+    'outline_max_posts' => 30,    // posts joined into one planned chapter
     'daily_drafts' => 40,       // protects the creator's key
     // Headings of the pages the platform adds around the chapters, in the book's language.
     'labels' => [

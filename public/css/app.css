@@ -231,3 +231,5 @@ details > summary { cursor: pointer; list-style: none; }
 .lib-tab span { color: #5f6368; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-tab i { position: absolute; top: 10px; right: 12px; font-style: normal; font-size: .8rem; background: #e6eefc; color: #0b57d0; border-radius: 999px; padding: 0 9px; }
 .lib-tab.on { border: 2px solid #0b57d0; background: #e6eefc; padding: 9px 13px; }
+.ol-x { border: 0; background: none; padding: 0 0 0 4px; color: inherit; font-weight: 700; }
+.ol .ol-ch input.fw-semibold { min-width: 0; }
