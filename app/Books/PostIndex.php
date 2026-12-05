@@ -57,10 +57,10 @@ class PostIndex
     }
 
     /** @return array<int, array<float>> post id => vector, for the posts that have one */
-    public static function vectors(?array $ids = null): array
+    public static function vectors(?array $ids = null, ?int $limit = null): array
     {
         $q = DB::table('post_embeddings')->join('contents', 'contents.id', '=', 'post_embeddings.content_id')->whereNull('contents.deleted_at')->where('contents.kind', 'post');
-        $rows = $ids === null ? $q->orderByDesc('contents.id')->limit((int) config('books.related_pool'))->get(['content_id', 'embedding']) : $q->whereIn('content_id', $ids)->get(['content_id', 'embedding']);
+        $rows = $ids === null ? $q->orderByDesc('contents.id')->limit($limit ?? (int) config('books.related_pool'))->get(['content_id', 'embedding']) : $q->whereIn('content_id', $ids)->get(['content_id', 'embedding']);
 
         return $rows->mapWithKeys(fn ($r) => [$r->content_id => json_decode($r->embedding, true)])->all();
     }

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Books\Outline\Builder;
 use App\Books\Outline\Outliner;
+use App\Books\PostIndex;
+use App\Books\SourceIndex;
 use App\Books\SourceProfile;
 use App\Jobs\ProposeOutlineJob;
 use App\Models\AiKey;
@@ -40,7 +42,7 @@ class BookOutlineController extends Controller
 
         return response()->json(['status' => $s['status'], 'error' => $s['error'] ?? null, 'ai_ready' => AiKey::usable() !== null, 'type' => $book->type,
             'promise' => (string) Setting::text('outline_promise'), 'posts' => $posts, 'treatments' => Outliner::TREATMENTS,
-            'build' => Builder::state(),
+            'build' => Builder::state(), 'coverage' => Outliner::coverage() + ['waiting' => PostIndex::enabled() ? PostIndex::remaining() + SourceIndex::remaining() : null],
             'chapters' => $rows->map(fn ($r) => ['id' => $r->id, 'title' => $r->title, 'brief' => (string) $r->brief, 'posts' => $r->postIds(), 'treatment' => $r->treatment, 'status' => $r->status, 'error' => $r->error,
                 'locked' => (bool) $r->chapter_id, 'edit' => $this->editUrl($r)])->values()]);
     }

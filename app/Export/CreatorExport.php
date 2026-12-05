@@ -10,7 +10,7 @@ use ZipArchive;
 class CreatorExport
 {
     // Tokens, keys and feed links are never exported (docs/DATABASE.md).
-    public const SKIP_TABLES = ['account_tokens', 'ai_keys', 'feed_tokens', 'migrations', 'post_embeddings', 'book_chunks'];
+    public const SKIP_TABLES = ['account_tokens', 'ai_keys', 'feed_tokens', 'migrations', 'post_embeddings', 'book_chunks', 'source_chunks'];
 
     /** @return string path of a temporary zip file; the caller deletes it */
     public function build(): string

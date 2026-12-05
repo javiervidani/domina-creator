@@ -37,6 +37,7 @@ class Related
             unset($g);
             $groups[] = [$id];
         }
+        unset($g);
         $groups = array_filter($groups, fn ($g) => count($g) > 1);
         usort($groups, fn ($a, $b) => count($b) <=> count($a));
 

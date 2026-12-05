@@ -6,6 +6,13 @@ Mockup: the Book Outline Approval artifact. Flow: the Book Flow Map artifact.
 ## What it does
 The creator opens **Books, Plan the whole book**. One AI call reads the posts and proposes a book promise and 4 to 12 chapters. Each chapter has a title, a one-line brief, the posts it is made from, and a treatment (Keep, Develop, Restructure). The creator edits everything, then presses **Approve the outline**. Nothing is written as a chapter.
 
+## The whole archive (built 2026-12-05, owner request: do not miss content)
+The first outline only showed the AI the newest 150 posts (title and 160 characters). Now, with **Similar posts** on (Settings, AI keys), the AI reads the whole archive:
+- `SourceIndex` cuts every long post text and every video transcript into pieces of about 200 words (table `source_chunks`, one new migration) and embeds them; `PostIndex` already has one vector per post. `IndexPostsJob` does posts first, then the pieces, and queues itself until nothing waits. Texts leave the platform only to the creator's own OpenAI key, as for similar posts.
+- `Archive` groups every post by meaning (a post's vector is averaged with its transcript and long-text pieces, so a video is also what is said in it). The AI gets each group with its size, markers ([my voice], [video]), the date range and two example posts; the first 60 groups in full, the next 120 shorter; single posts and posts not indexed yet by title (200 at most).
+- The AI answers with groups per chapter (task `outline_groups`); the server expands them to posts, most central first, at most 30 per chapter. Everything else stays in **Not placed** (now with Show 30 more). A line on the screen says how many posts the AI read and how many are placed. Without Similar posts it falls back to the newest 150 and says so.
+- Not built: using the pieces to find the best passages while a chapter is written (next, with gap filling).
+
 ## The chapter loop (built)
 After approval the creator chooses **Make the next N chapters** (N is the cost cap; start with two or three). `Builder` takes the planned chapters in order. Each one is an ordinary auto run (Context, Plan, Draft, Check) started with the title, the brief and the treatment as the request (`Builder::TREATMENT`, plain wording). The finished draft is saved as a chapter with `ChapterSaver`, then the chapter's notes are made at once, so the next chapter reads them.
 - A chapter with no posts, or posts too long together, is marked **Needs you** and does not use up one of the N.
