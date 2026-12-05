@@ -222,4 +222,25 @@ class BookOutlineTest extends TestCase
         });
         Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'G1 |'));
     }
+
+    public function test_a_chapter_from_the_outline_is_written_with_passages_from_the_whole_archive(): void
+    {
+        $this->fakeArchive('A chapter text.');
+        $this->in(function () {
+            Setting::put('embeddings_enabled', true);
+            $axis = json_encode(array_merge([1.0], array_fill(0, 383, 0.0)));
+            $far = json_encode(array_merge([0.0, 1.0], array_fill(0, 382, 0.0)));
+            DB::table('source_chunks')->insert([
+                ['content_id' => 2, 'transcript_id' => 7, 'position' => 0, 'text' => 'ARCHIVE-PASSAGE about money', 'text_hash' => 'h', 'embedding' => $axis, 'created_at' => now(), 'updated_at' => now()],
+                ['content_id' => 3, 'transcript_id' => null, 'position' => 0, 'text' => 'FAR-AWAY-PASSAGE', 'text_hash' => 'h', 'embedding' => $far, 'created_at' => now(), 'updated_at' => now()],
+            ]);
+            Outliner::store(Book::first(), 'P', [['title' => 'First', 'brief' => 'a', 'posts' => [1], 'treatment' => 'develop']]);
+            app(Builder::class)->start(1);
+            $this->runBuild();
+            $sent = Http::recorded()->map(fn ($r) => json_encode($r[0]->data()))->implode(' ');
+            $this->assertStringContainsString('ARCHIVE-PASSAGE', $sent);
+            $this->assertStringNotContainsString('FAR-AWAY-PASSAGE', $sent); // below the threshold: not added
+            $this->assertStringContainsString('also drew on CNT-2', (string) DB::table('content_versions')->orderByDesc('id')->value('note'));
+        });
+    }
 }

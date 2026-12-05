@@ -6,6 +6,7 @@ use App\Ai\StyleContext;
 use App\Books\ChapterSaver;
 use App\Books\FlowRunner;
 use App\Books\Memory\Digester;
+use App\Books\Retriever;
 use App\Books\SourceProfile;
 use App\Books\SourceSet;
 use App\Content\VersionRecorder;
@@ -98,9 +99,9 @@ class Builder
 
             return true; // it does not use up one of the chapters asked for
         }
-        $prompt = mb_substr('Chapter title: '.$row->title.'. '.trim((string) $row->brief).' '.(self::TREATMENT[$row->treatment] ?? self::TREATMENT['develop']), 0, 800);
+        $prompt = mb_substr('Chapter title: '.$row->title.'. '.trim((string) $row->brief)."\n".(self::TREATMENT[$row->treatment] ?? self::TREATMENT['develop']), 0, 800);
         app(FlowRunner::class)->start($book, $ids, ['mode' => 'auto', 'pauses' => [], 'prompt' => $prompt, 'times' => $row->treatment === 'keep' ? 2 : 3,
-            'use_style' => StyleContext::available(), 'strip_social' => Setting::text('books_strip_social') !== '0']);
+            'archive' => true, 'use_style' => StyleContext::available(), 'strip_social' => Setting::text('books_strip_social') !== '0']);
         self::put('building', $left - 1);
 
         return true;
@@ -139,7 +140,7 @@ class Builder
             return;
         }
         try {
-            $chapter = app(ChapterSaver::class)->save($draft, $row->title, (string) $draft->body, app(VersionRecorder::class));
+            $chapter = app(ChapterSaver::class)->save($draft, $row->title, (string) $draft->body, app(VersionRecorder::class), Retriever::forRun($run)['ids']);
         } catch (Throwable $e) {
             report($e);
             $row->update(['status' => 'failed', 'error' => 'The chapter could not be saved.']);
