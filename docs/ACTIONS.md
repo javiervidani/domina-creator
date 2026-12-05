@@ -50,6 +50,7 @@ Who: **Owner** = needs you (server, accounts, live tests). **Claude** = code or 
 - [ ] **Chapter opens inside Books** with a "Back to the book" button (today a chapter link opens the Library editor).
 - [ ] **External documents and context** (LATER PHASE, keep in mind): ask the creator per book whether outside documents may be used; off by default; they are sources marked external and are cited, never passed off as the creator's own. Open: copyright and permission, citing, whether outside text may fill a gap.
 - [ ] **Library UX, next parts** (BACKLOG, owner 2026-12-05, mockup in the Library Two Tabs artifact; the two tabs Posts and Book are built): a goal bar with the next action; stages as the main filter (New, In work, Ready, Used in the book); quick triage of new posts (Keep, Use for the book, Archive); an `archived` flag and Archive view; duplicate check from the embeddings; Filters behind one button; the Book tab later also holds the outline, sections, review queue and external documents.
+- [ ] **Edit a saved chapter paragraph by paragraph inside Books** (BACKLOG, owner 2026-12-05): the same paragraph actions as a draft (Expand, Shorten, Rewrite, Apply, Undo) on a saved chapter, before the whole chapter is changed. Best built together with the sections rebuild. Today Rewrite or Shorten with AI in the editor opens the request first (instruction, my style) and changes the whole text only after Apply.
 - [ ] Tag removal and a tag filter in the Library (offered earlier, not requested).
 
 ## 5. Rules to keep in mind

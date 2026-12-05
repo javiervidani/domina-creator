@@ -1,25 +1,37 @@
 {{-- AI is only a suggestion: it appears next to your text and nothing changes until you press Apply. --}}
 @php($s = $suggestions[$target] ?? null)
-<form method="post" action="{{ route('ai.suggest', [$content, $target]) }}" class="mt-2">@csrf
+<form method="post" action="{{ route('ai.suggest', [$content, $target]) }}" class="mt-2" data-ai="{{ $target }}">@csrf
+    {{-- Pressing a button only opens the request below; nothing goes to the AI until "Send to AI". --}}
     <div class="d-flex gap-2 flex-wrap">
         @foreach (['rewrite' => 'Rewrite with AI', 'shorten' => 'Shorten with AI'] as $action => $label)
-            <button name="action" value="{{ $action }}" class="btn btn-sm btn-outline-primary rounded-pill" @disabled(! $aiReady || ($s && $s->status === 'pending'))>{{ $label }}</button>
+            <button type="button" data-pick="{{ $action }}" data-label="{{ $label }}" class="btn btn-sm btn-outline-primary rounded-pill" @disabled(! $aiReady || ($s && $s->status === 'pending'))>{{ $label }}</button>
         @endforeach
     </div>
     @if ($aiReady)
-    <details class="mt-2"><summary class="small"><span class="pill">Instruction and my style</span></summary>
-        <div class="mt-2">
-            <textarea name="instruction" rows="2" maxlength="600" dir="auto" class="form-control form-control-sm" placeholder="Your instruction for this edit (optional), for example: warmer, short sentences, no exclamation marks"></textarea>
-            @if ($instructions->isNotEmpty())
-                <select name="saved_id" class="form-select form-select-sm mt-2" dir="auto"><option value="">No saved instruction</option>
-                    @foreach ($instructions as $i)<option value="{{ $i->id }}" @selected($i->is_default)>{{ $i->name }}</option>@endforeach</select>
-            @endif
-            <input name="save_as" maxlength="60" dir="auto" class="form-control form-control-sm mt-2" placeholder="Save the typed instruction as… (optional name)">
-            <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="style" value="1" id="style-{{ $target }}" @checked($styleAvailable) @disabled(! $styleAvailable)>
-                <label class="form-check-label small" for="style-{{ $target }}">In my style
-                    @unless ($styleAvailable)<span class="text-muted">(mark some of your posts as my voice first: Settings, My style)</span>@endunless</label></div>
-        </div>
-    </details>
+    <div class="card card-body mt-2" data-panel hidden>
+        <input type="hidden" name="action" value="rewrite" data-action>
+        <div class="small fw-semibold mb-1" data-title>Rewrite with AI</div>
+        <textarea name="instruction" rows="3" maxlength="600" dir="auto" class="form-control form-control-sm" placeholder="Your instruction for this edit (optional), for example: warmer, short sentences, no exclamation marks"></textarea>
+        @if ($instructions->isNotEmpty())
+            <select name="saved_id" class="form-select form-select-sm mt-2" dir="auto"><option value="">No saved instruction</option>
+                @foreach ($instructions as $i)<option value="{{ $i->id }}" @selected($i->is_default)>{{ $i->name }}</option>@endforeach</select>
+        @endif
+        <input name="save_as" maxlength="60" dir="auto" class="form-control form-control-sm mt-2" placeholder="Save the typed instruction as… (optional name)">
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="style" value="1" id="style-{{ $target }}" @checked($styleAvailable) @disabled(! $styleAvailable)>
+            <label class="form-check-label small" for="style-{{ $target }}">In my style
+                @unless ($styleAvailable)<span class="text-muted">(mark some of your posts as my voice first: Settings, My style)</span>@endunless</label></div>
+        <div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-sm rounded-pill" data-send>Send to AI</button><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-cancel>Cancel</button></div>
+        <div class="small text-muted mt-1">The whole text is sent. The answer appears next to your text and nothing changes until you press Apply.</div>
+    </div>
+    <script>
+        (function () {
+            var f = document.currentScript.closest('form'), p = f.querySelector('[data-panel]');
+            f.querySelectorAll('[data-pick]').forEach(function (b) { b.addEventListener('click', function () {
+                f.querySelector('[data-action]').value = b.dataset.pick; f.querySelector('[data-title]').textContent = b.dataset.label; f.querySelector('[data-send]').textContent = 'Send to AI: ' + b.dataset.label.replace(' with AI', '');
+                p.hidden = false; f.querySelector('textarea').focus(); }); });
+            f.querySelector('[data-cancel]').addEventListener('click', function () { p.hidden = true; });
+        })();
+    </script>
     @endif
 </form>
 @unless ($aiReady)<div class="small text-muted mt-1">Add an AI key in <a href="{{ route('settings') }}">Settings</a> to use this.</div>@endunless
