@@ -11,7 +11,7 @@ class PromptBuilder
     public const GAP_CLOSE = ']]';
 
     /** task => prompt file; the variables each file may use are listed in its own text */
-    public const TASKS = ['expand' => 'tasks/expand.md', 'plan' => 'tasks/plan.md', 'digest' => 'tasks/digest.md', 'refine_expand' => 'tasks/refine_expand.md', 'refine_shorten' => 'tasks/refine_shorten.md',
+    public const TASKS = ['expand' => 'tasks/expand.md', 'plan' => 'tasks/plan.md', 'digest' => 'tasks/digest.md', 'outline' => 'tasks/outline.md', 'refine_expand' => 'tasks/refine_expand.md', 'refine_shorten' => 'tasks/refine_shorten.md',
         'refine_rewrite' => 'tasks/refine_rewrite.md', 'refine_example' => 'tasks/refine_example.md', 'refine_continue' => 'tasks/refine_continue.md', 'refine_grammar' => 'tasks/refine_grammar.md',
         'refine_exercise' => 'tasks/refine_exercise.md', 'refine_takeaway' => 'tasks/refine_takeaway.md', 'refine_reflection' => 'tasks/refine_reflection.md', 'refine_scene' => 'tasks/refine_scene.md'];
 
