@@ -17,6 +17,12 @@ return [
     'chunk_threshold' => 0.3,     // how close a paragraph of an earlier chapter must be to be shown to a new chapter
     'related_pool' => 400,        // newest posts looked at when suggesting groups
     'outline_pool' => 150,        // newest posts (my voice first) the AI is shown when it proposes an outline
+    'outline_ui_limit' => 3000,   // posts the outline screen can place
+    'outline_groups_full' => 60,  // groups the AI sees with two example posts
+    'outline_groups_short' => 120, // further groups, one line each
+    'outline_loose' => 200,       // single posts, title only
+    'piece_words' => 200,         // size of a piece of a long text or transcript
+    'piece_max' => 60,            // pieces kept of one source
     'outline_max_chapters' => 20,
     'outline_max_posts' => 30,    // posts joined into one planned chapter
     'daily_drafts' => 40,       // protects the creator's key

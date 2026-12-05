@@ -6,6 +6,7 @@ use App\Ai\AiException;
 use App\Ai\Embedder;
 use App\Books\PostIndex;
 use App\Books\Related;
+use App\Books\SourceIndex;
 use App\Books\SourceSet;
 use App\Jobs\IndexPostsJob;
 use App\Models\Setting;
@@ -16,7 +17,7 @@ class BookRelatedController extends Controller
 {
     public function status()
     {
-        return response()->json(['key' => Embedder::key() !== null, 'on' => PostIndex::enabled(), 'waiting' => PostIndex::enabled() ? PostIndex::remaining() : 0]);
+        return response()->json(['key' => Embedder::key() !== null, 'on' => PostIndex::enabled(), 'waiting' => PostIndex::enabled() ? PostIndex::remaining() + SourceIndex::remaining() : 0]);
     }
 
     public function similar(Request $request, Related $related)
@@ -46,7 +47,7 @@ class BookRelatedController extends Controller
             return response()->json(['error' => 'Turn on similar posts in Settings, AI keys (needs an OpenAI key).'], 422);
         }
         try {
-            $index->run(app(Embedder::class));
+            $index->run(app(Embedder::class)) ?: app(SourceIndex::class)->run(app(Embedder::class));
         } catch (AiException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }

@@ -2,7 +2,7 @@
 // Edits are saved as you type; nothing is written as a chapter here (that is the next step).
 (function () {
   var root = document.getElementById('ol'); if (!root) return;
-  var urls = JSON.parse(root.dataset.urls), token = root.dataset.token, body = document.getElementById('ol-body'), D = null, timer = null, note = '', pollT = null;
+  var urls = JSON.parse(root.dataset.urls), token = root.dataset.token, body = document.getElementById('ol-body'), D = null, timer = null, note = '', pollT = null, more = 30;
   var LABEL = { keep: 'Keep (light edit only)', develop: 'Develop', restructure: 'Restructure' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function api(method, url, data) {
@@ -50,15 +50,22 @@
       '<div class="small muted mt-1">' + (D.status !== 'approved' ? 'Approve the outline first.' : todo + ' chapter(s) wait. Each takes about a minute and one AI call per step. Start with two or three and read them before making more.') + '</div>' +
       (b.status === 'stopped' && b.error ? '<div class="small text-danger mt-1">' + esc(b.error) + '</div>' : b.status === 'finished' ? '<div class="small mt-1">Finished. Read the chapters marked Needs you.</div>' : '') + '</div>';
   }
+  // How much of the archive the AI was shown, so nothing is missed silently.
+  function coverage() {
+    var c = D.coverage; if (!c || c.mode === 'none') return '';
+    var t = c.mode === 'archive' ? (c.seen >= c.total ? 'The AI read all ' + c.total + ' posts' : 'The AI read ' + c.seen + ' of ' + c.total + ' posts (the rest are under Not placed)') + ', grouped by meaning, with video transcripts and long texts counted in. ' + c.placed + ' are in chapters.'
+      : 'The AI read only the newest ' + c.seen + ' of ' + c.total + ' posts. Turn on Similar posts in Settings, AI keys, so it can read all of them.';
+    return '<div class="small mt-2 ' + (c.seen < c.total ? 'text-danger' : 'muted') + '">' + esc(t) + (c.waiting ? ' ' + c.waiting + ' item(s) are still being indexed; propose again when they are done.' : '') + '</div>';
+  }
   function unused() {
     var u = used(), rest = D.posts.filter(function (p) { return !u[p.id]; });
     if (!rest.length) return '<div class="muted">Every post is placed.</div>';
-    return rest.slice(0, 30).map(function (p) {
+    return rest.slice(0, more).map(function (p) {
       return '<div class="d-flex gap-2 align-items-center flex-wrap border-top py-2"><div class="flex-grow-1" style="min-width:12rem"><span dir="auto"><b>' + esc(p.cid) + '</b> ' + esc(p.title) + '</span> <span class="muted">' + p.words + ' words</span></div>' +
         (D.chapters.length ? '<select class="form-select form-select-sm w-auto" data-a="add" data-p="' + p.id + '" aria-label="Add ' + esc(p.cid) + ' to a chapter"><option value="">Add to chapter…</option>' +
           D.chapters.map(function (c, i) { return '<option value="' + i + '">' + (i + 1) + '. ' + esc(c.title.slice(0, 40)) + '</option>'; }).join('') + '</select>' : '') +
         '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-a="new" data-p="' + p.id + '">New chapter</button></div>';
-    }).join('') + (rest.length > 30 ? '<div class="muted border-top pt-2">and ' + (rest.length - 30) + ' more posts not placed.</div>' : '');
+    }).join('') + (rest.length > more ? '<div class="border-top pt-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-a="more">Show 30 more (' + (rest.length - more) + ' not shown)</button></div>' : '');
   }
   function draw(keepFocus) {
     if (!D) return;
@@ -75,7 +82,7 @@
     if (has) {
       h += build() + '<div class="card p-3 mb-3"><label class="small muted" for="ol-promise">Book promise</label><input id="ol-promise" class="form-control fw-semibold" dir="auto" data-f="promise" value="' + esc(D.promise) + '">' +
         '<div class="d-flex gap-3 flex-wrap muted mt-2"><span><b>' + has + '</b> chapters</span><span>about <b>' + words.toLocaleString() + '</b> words of your posts</span><span><b>' + gaps + '</b> without a source</span><span>' + esc(D.type === 'story' ? 'Personal story' : 'Teaching guide') + '</span>' +
-        (D.status === 'approved' ? '<span class="pill good">Approved</span>' : '') + '</div></div>' + D.chapters.map(chapter).join('') +
+        (D.status === 'approved' ? '<span class="pill good">Approved</span>' : '') + '</div>' + coverage() + '</div>' + D.chapters.map(chapter).join('') +
         '<h2 class="h6 mt-3">Not placed yet</h2><div class="card px-3 py-1 mb-3">' + unused() + '</div>' +
         '<div class="d-flex gap-2 flex-wrap align-items-center position-sticky bottom-0 bg-white border-top py-2"><span class="muted flex-grow-1" id="ol-note">' + esc(note) + '</span>' +
         '<button type="button" class="btn btn-outline-primary rounded-pill" data-a="propose"' + (D.status === 'proposing' || !D.ai_ready ? ' disabled' : '') + '>Propose again</button>' +
@@ -104,6 +111,7 @@
     }
     if (a === 'approve') { clearTimeout(timer); api('PUT', urls.save, { promise: D.promise, chapters: C }).then(function (s) { if (!s.ok) { note = s.error; return draw(); } api('POST', urls.approve).then(function (r) { note = r.ok ? '' : r.error; if (r.ok) D.status = 'approved'; draw(); }); }); return; }
     if (a === 'build') { api('POST', urls.build, { count: +document.getElementById('ol-n').value }).then(function (r) { note = r.ok ? '' : r.error; return load(); }); return; }
+    if (a === 'more') { more += 30; draw(); return; }
     if (a === 'stop') { api('POST', urls.stop).then(load); return; }
     if (a === 'retry') { api('POST', urls.rows + '/' + b.dataset.id + '/retry').then(load); return; }
     if (a === 'up') C.splice(i - 1, 0, C.splice(i, 1)[0]);

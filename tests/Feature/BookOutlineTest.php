@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Ai\Embedder;
+use App\Books\Outline\Archive;
 use App\Books\Outline\Builder;
 use App\Books\Outline\Outliner;
+use App\Books\SourceIndex;
 use App\Models\AiKey;
 use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\BookOutline;
 use App\Models\Content;
+use App\Models\ContentTranscript;
 use App\Models\Creator;
 use App\Models\CreatorMember;
 use App\Models\Setting;
@@ -166,5 +170,56 @@ class BookOutlineTest extends TestCase
         $this->postJson(route('books.build.start'), ['count' => 2])->assertStatus(422);
         $this->in(fn () => Builder::put('idle'));
         $this->postJson(route('books.build.start'), ['count' => 2])->assertStatus(422); // not approved yet
+    }
+
+    /** Fake OpenAI: embeddings come back one unit vector per input, the chat answer is the given JSON. */
+    private function fakeArchive(string $chat): void
+    {
+        Http::swap(new Factory);
+        Http::fake(function ($request) use ($chat) {
+            if (str_contains($request->url(), 'embeddings')) {
+                $n = count($request['input']);
+
+                return Http::response(['data' => array_map(fn ($i) => ['index' => $i, 'embedding' => array_merge([1.0], array_fill(0, 383, 0.0))], range(0, $n - 1)), 'usage' => ['prompt_tokens' => 5]]);
+            }
+
+            return Http::response(['choices' => [['message' => ['content' => $chat]]]]);
+        });
+    }
+
+    public function test_long_texts_and_transcripts_are_cut_into_pieces_and_embedded_once(): void
+    {
+        $this->fakeArchive('x');
+        $this->in(function () {
+            Setting::put('embeddings_enabled', true);
+            $post = Content::create(['title' => 'Long', 'master_text' => implode(' ', array_fill(0, 450, 'word'))]);
+            ContentTranscript::create(['content_id' => $post->id, 'content_copy_id' => 1, 'kind' => 'standard', 'text' => implode(' ', array_fill(0, 300, 'said'))]);
+            $this->assertSame(2, SourceIndex::remaining()); // the long post and its transcript
+            $this->assertSame(2, app(SourceIndex::class)->run(app(Embedder::class)));
+            $this->assertSame([3, 2], [DB::table('source_chunks')->whereNull('transcript_id')->count(), DB::table('source_chunks')->whereNotNull('transcript_id')->count()]);
+            $this->assertSame(0, SourceIndex::remaining()); // unchanged text is not sent again
+        });
+    }
+
+    public function test_the_whole_archive_is_grouped_and_the_ai_places_groups_in_chapters(): void
+    {
+        $this->fakeArchive(json_encode(['promise' => 'All of it', 'chapters' => [['title' => 'A', 'groups' => ['G1'], 'treatment' => 'develop'], ['title' => 'B', 'groups' => ['G2'], 'posts' => [5], 'treatment' => 'keep']]]));
+        $this->in(function () {
+            Setting::put('embeddings_enabled', true);
+            foreach ([4 => 'Four', 5 => 'Five'] as $i => $t) {
+                Content::create(['title' => $t, 'master_text' => 'About '.$t.'.']); // posts 4 and 5; 5 is not indexed
+            }
+            $near = fn (int $axis) => json_encode(array_map(fn ($i) => $i === $axis ? 1.0 : 0.0, range(0, 383)));
+            foreach ([1 => 0, 2 => 0, 3 => 1, 4 => 1] as $id => $axis) {
+                DB::table('post_embeddings')->insert(['content_id' => $id, 'model' => 'm', 'text_hash' => 'h', 'embedding' => $near($axis), 'created_at' => now(), 'updated_at' => now()]);
+            }
+            $found = app(Archive::class)->groups([]);
+            $this->assertEqualsCanonicalizing([[3, 4], [1, 2]], array_map(fn ($g) => collect($g)->sort()->values()->all(), array_values($found['groups'])));
+            $this->assertSame([5], $found['loose']); // not indexed: still shown to the AI, by title
+            app(Outliner::class)->propose(Book::first());
+            $this->assertSame(5, collect(BookOutline::all())->flatMap->postIds()->unique()->count()); // nothing is left out
+            $this->assertSame(['mode' => 'archive', 'total' => 5, 'seen' => 5, 'indexed' => 4, 'placed' => 5], Outliner::coverage());
+        });
+        Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'G1 |'));
     }
 }

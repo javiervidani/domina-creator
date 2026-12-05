@@ -82,11 +82,11 @@ Engine: PostgreSQL, one new database. Every creator has a private schema. Decisi
 - Deleted data survives in older backups until they rotate out. State the retention in the privacy policy.
 
 ## Creator migrations: two files (2026-12-09)
-`database/migrations/creator` holds two files. `2026_12_09_000001_create_creator_tables.php` creates every non-book table in its final shape (accounts, content, copies, tags, history, settings, AI keys, suggestions, usage, embeddings, collections); it does nothing on a schema that already has `contents`. `2026_12_10_000001_create_book_tables.php` creates the book tables. The old 28 files were deleted; the new schema was compared with the old one table by table and is identical.
+`database/migrations/creator` holds two files. `2026_12_09_000001_create_creator_tables.php` creates every non-book table in its final shape (accounts, content, copies, tags, history, settings, AI keys, suggestions, usage, embeddings, collections); it does nothing on a schema that already has `contents`. `2026_12_10_000001_create_book_tables.php` creates the book tables. The old 28 files were deleted; the new schema was compared with the old one table by table and is identical. A table for a new feature gets its own new file (never a patch of an earlier one): `2026_12_11_000001_create_source_chunks.php` (pieces of long posts and transcripts with embeddings).
 
 ## Book tables (creator schema)
 In `create_book_tables`, `2026_12_10_000001_create_book_tables.php`: `books`, `book_chapters`, `book_runs`, `book_run_steps`, `book_drafts`, `book_refinements`, `book_memory`, `book_chunks`, and for the next phases `book_outline` (planned chapters) and `book_sections` (paragraphs with their own id), both not used yet. A chapter is a `contents` row with `kind = article`; `contents.kind` is part of the content tables migration.
-`book_chunks` and `post_embeddings` hold embeddings and are not exported (rebuilt on demand).
+`book_chunks`, `source_chunks` and `post_embeddings` hold embeddings and are not exported (rebuilt on demand).
 
 ## Migration rule (owner, 2026-12-10)
 No migration that patches an earlier one. While a table is being designed, change its own migration. If a server already ran it, replace the group with one new migration that drops and creates the tables in their final shape (copying rows worth keeping, as `create_book_tables` does) and delete the old files. `creators:check` compares migrations by name, so deleted files are not "behind".

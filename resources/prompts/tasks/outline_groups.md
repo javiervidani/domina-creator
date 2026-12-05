@@ -1,0 +1,7 @@
+Task: plan the outline of a whole book from the creator's whole archive of posts and video transcripts.
+You get the archive already sorted into groups of posts about the same thing. Each group line has an id (G1, G2, ...), its size, a few example posts, and markers: [my voice] for the creator's own voice, [video] for a video whose transcript is part of it. After the groups come "loose" posts that belong to no group, as: id | title.
+Return ONLY a JSON object, in the language of the posts, with exactly these keys:
+"promise": one sentence saying what the reader gets from the book.
+"chapters": a list of 4 to 12 objects {"title": a chapter title, "brief": one sentence on what the chapter does, "groups": the ids of the groups it is made from (such as "G3"), "posts": ids of loose posts it also uses (numbers), "treatment": "keep" when one post is already a good chapter and needs only a light edit, "restructure" when the material is good but its order or form must change, "develop" when the chapter must be built up from short posts}.
+Use each group and each post in at most one chapter. Prefer the groups with many posts and with [my voice], because they are what the creator writes about most. Leave out what does not fit the book, such as thank-yous, announcements or a different subject.
+An opening or closing chapter may have empty "groups" and "posts" when nothing covers it. Never invent facts, stories or quotes, and use only ids from the list.
