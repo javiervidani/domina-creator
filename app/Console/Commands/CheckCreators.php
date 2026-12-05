@@ -19,7 +19,8 @@ class CheckCreators extends Command
 
     public function handle(Tenancy $tenancy): int
     {
-        $files = count(glob(database_path('migrations/creator/*.php')));
+        $names = array_map(fn ($f) => basename($f, '.php'), glob(database_path('migrations/creator/*.php')));
+        $files = count($names);
         $creators = DB::table('public.creators')->orderBy('id')->pluck('id');
         $tenants = Tenant::pluck('status', 'creator_id');
         $schemas = collect(DB::select("select nspname as n from pg_namespace where nspname like 'creator\\_%'"))->pluck('n')->all();
@@ -36,7 +37,9 @@ class CheckCreators extends Command
             $migrations = '-';
             if ($status === 'active' && $has['schema'] && $has['enter']) {
                 try {
-                    $done = $tenancy->run($id, fn () => DB::table('migrations')->count());
+                    // Compared by name: a migration file that was deleted and replaced stays listed as applied, which is fine.
+                    $applied = $tenancy->run($id, fn () => DB::table('migrations')->pluck('migration')->all());
+                    $done = $files - count(array_diff($names, $applied));
                     $migrations = $done === $files ? "{$done}/{$files} ok" : "{$done}/{$files} BEHIND";
                 } catch (Throwable) {
                     $migrations = 'cannot read';

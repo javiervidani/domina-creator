@@ -26,6 +26,7 @@ Never put secrets, tokens, or real creator data in the repo, in logs, or in test
   (NOINHERIT), `SET ROLE` and `SET search_path` per request and per job.
 - `public` is not in the search path. Always qualify central tables (`public.users`).
 - No foreign keys from creator tables to `public` tables.
+- No migration that patches an earlier one. Change the table's own migration; if a server already ran it, replace the group with one drop-and-create migration and delete the old files (see `docs/DATABASE.md`).
 - Every queue job carries the creator id and switches schema before it touches data.
 - Tokens and AI keys are encrypted at rest and never exported.
 

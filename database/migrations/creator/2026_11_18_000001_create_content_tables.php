@@ -15,6 +15,7 @@ return new class extends Migration
             $table->text('master_text');
             $table->string('status')->default('imported');
             $table->boolean('source_changed')->default(false);
+            $table->string('kind', 10)->default('post'); // post: imported or combined text | article: a chapter made for a book
             $table->softDeletes();
             $table->timestamps();
         });

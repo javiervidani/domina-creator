@@ -122,3 +122,5 @@ Turn what the creator already wrote and said (posts, YouTube transcripts, collec
 - **pgvector later:** the column is plain jsonb and the comparison is done in PHP, fine for a few hundred posts. If the library grows, swap the column for `vector(384)` (check which schema holds the type: `public` is not in a creator's search path) and move `Vectors::nearest` into SQL.
 - **Tests:** `RelatedPostsTest` (off by default, index once, re-index on change, similar and groups, a failed call explained).
 
+## Rebuilt (2026-12-10): one migration for all book tables
+The nine `book_*` migrations (create_books, book_runs, refinements, book details, strip_social, source_ids, book type, memory, chunks) were deleted and replaced by `create_book_tables`, which also adds the unused `book_outline` and `book_sections`. On a server that had the old tables, it kept the books and their chapters and dropped runs, drafts, refinements and notes (press "Make notes for every chapter without" in the Book map). `contents.kind` moved into the content tables migration.
