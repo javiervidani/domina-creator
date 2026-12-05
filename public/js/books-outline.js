@@ -13,26 +13,42 @@
   function used() { var u = {}; D.chapters.forEach(function (c) { c.posts.forEach(function (i) { u[i] = 1; }); }); return u; }
   function load() {
     return fetch(urls.data, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      D = d; draw(); clearTimeout(pollT); if (d.status === 'proposing') pollT = setTimeout(load, 3000);
+      D = d; draw(true); clearTimeout(pollT);
+      if (d.status === 'proposing') pollT = setTimeout(load, 3000);
+      else if (d.build.status === 'building') pollT = setTimeout(function () { api('POST', urls.advance).then(load); }, 4000); // the push also keeps the work going
     });
   }
   function save() { // the whole outline is small, so one request saves it all
     clearTimeout(timer);
     timer = setTimeout(function () {
-      api('PUT', urls.save, { promise: D.promise, chapters: D.chapters }).then(function (r) { note = r.ok ? 'Saved.' : r.error; if (D.status === 'approved' && r.ok) D.status = 'ready'; draw(true); });
+      api('PUT', urls.save, { promise: D.promise, chapters: D.chapters }).then(function (r) { note = r.ok ? 'Saved.' : r.error; if (D.status === 'approved' && r.ok) D.status = 'ready'; if (r.ok) D.chapters.forEach(function (c) { if (!c.locked) { c.status = 'planned'; c.error = null; } }); draw(true); });
     }, 600);
   }
+  var ST = { running: ['warn', 'Making…'], saving: ['warn', 'Saving…'], done: ['good', 'Made'], needs_you: ['warn', 'Needs you'], failed: ['bad', 'Failed'] };
   function chapter(c, i) {
-    var gap = !c.posts.length, last = i === D.chapters.length - 1;
+    var gap = !c.posts.length, last = i === D.chapters.length - 1, dis = c.locked ? ' disabled' : '', st = ST[c.status];
     return '<div class="ol-ch card p-3 mb-2"><div class="d-flex gap-2 align-items-center"><span class="pill blue">' + (i + 1) + '</span>' +
-      '<input class="form-control fw-semibold" dir="auto" data-f="title" data-i="' + i + '" value="' + esc(c.title) + '" aria-label="Chapter ' + (i + 1) + ' title"></div>' +
-      '<textarea class="form-control form-control-sm mt-2" rows="2" dir="auto" data-f="brief" data-i="' + i + '" aria-label="What chapter ' + (i + 1) + ' does">' + esc(c.brief) + '</textarea>' +
+      '<input class="form-control fw-semibold" dir="auto" data-f="title" data-i="' + i + '" value="' + esc(c.title) + '"' + dis + ' aria-label="Chapter ' + (i + 1) + ' title"></div>' +
+      '<textarea class="form-control form-control-sm mt-2" rows="2" dir="auto" data-f="brief" data-i="' + i + '"' + dis + ' aria-label="What chapter ' + (i + 1) + ' does">' + esc(c.brief) + '</textarea>' +
       '<div class="d-flex gap-2 flex-wrap align-items-center mt-2">' + (gap ? '<span class="pill warn">No source: it will ask for your own story</span>' : c.posts.map(function (id) {
-        return '<span class="pill blue" title="' + esc(post(id).title) + '">' + esc(post(id).cid) + ' <button type="button" class="ol-x" data-a="unplace" data-i="' + i + '" data-p="' + id + '" aria-label="Take ' + esc(post(id).cid) + ' out">&times;</button></span>';
-      }).join('')) + '<select class="form-select form-select-sm w-auto" data-f="treatment" data-i="' + i + '" aria-label="Treatment">' +
-      D.treatments.map(function (t) { return '<option value="' + t + '"' + (t === c.treatment ? ' selected' : '') + '>' + LABEL[t] + '</option>'; }).join('') + '</select></div>' +
-      '<div class="d-flex gap-1 flex-wrap mt-2">' + [['up', 'Move up', !i], ['down', 'Move down', last], ['merge', 'Merge with next', last], ['drop', 'Drop', false]].map(function (b) {
-        return '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-a="' + b[0] + '" data-i="' + i + '"' + (b[2] ? ' disabled' : '') + '>' + b[1] + '</button>'; }).join('') + '</div></div>';
+        return '<span class="pill blue" title="' + esc(post(id).title) + '">' + esc(post(id).cid) + (c.locked ? '' : ' <button type="button" class="ol-x" data-a="unplace" data-i="' + i + '" data-p="' + id + '" aria-label="Take ' + esc(post(id).cid) + ' out">&times;</button>') + '</span>';
+      }).join('')) + '<select class="form-select form-select-sm w-auto" data-f="treatment" data-i="' + i + '"' + dis + ' aria-label="Treatment">' +
+      D.treatments.map(function (t) { return '<option value="' + t + '"' + (t === c.treatment ? ' selected' : '') + '>' + LABEL[t] + '</option>'; }).join('') + '</select>' +
+      (st ? '<span class="pill ' + st[0] + '">' + st[1] + '</span>' : '') + (c.edit ? '<a class="small" href="' + esc(c.edit) + '">Open the chapter</a>' : '') + '</div>' +
+      (c.error ? '<div class="small mt-1 ' + (c.status === 'failed' ? 'text-danger' : 'muted') + '" dir="auto">' + esc(c.error) + '</div>' : '') +
+      (c.locked ? '' : '<div class="d-flex gap-1 flex-wrap mt-2">' + [['up', 'Move up', !i], ['down', 'Move down', last], ['merge', 'Merge with next', last || D.chapters[i + 1].locked], ['drop', 'Drop', false]].map(function (b) {
+        return '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-a="' + b[0] + '" data-i="' + i + '"' + (b[2] ? ' disabled' : '') + '>' + b[1] + '</button>'; }).join('') +
+        (c.id && (c.status === 'failed' || c.status === 'needs_you') ? '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-a="retry" data-id="' + c.id + '">Try again</button>' : '') + '</div>') + '</div>';
+  }
+  // Making the chapters: how many to make now is the cost cap. Stop ends it at once; chapters already made stay.
+  function build() {
+    var b = D.build, todo = D.chapters.filter(function (c) { return c.status === 'planned' && c.posts.length; }).length, made = D.chapters.filter(function (c) { return c.locked; }).length;
+    if (D.status !== 'approved' && !made && b.status !== 'building') return '';
+    if (b.status === 'building') return '<div class="card p-3 mb-3"><div class="d-flex gap-2 align-items-center flex-wrap"><span class="flex-grow-1">Making the book: ' + made + ' chapter(s) made, ' + b.left + ' more asked for. You can close this page.</span><button type="button" class="btn btn-outline-danger rounded-pill" data-a="stop">Stop</button></div></div>';
+    return '<div class="card p-3 mb-3"><div class="d-flex gap-2 align-items-center flex-wrap"><label for="ol-n" class="mb-0">Make the next</label><input id="ol-n" type="number" min="1" max="20" class="form-control form-control-sm w-auto" style="width:5rem !important" value="' + Math.min(3, Math.max(1, todo)) + '"><span>chapters</span>' +
+      '<button type="button" class="btn btn-primary rounded-pill" data-a="build"' + (D.status === 'approved' && todo ? '' : ' disabled') + '>Make them</button></div>' +
+      '<div class="small muted mt-1">' + (D.status !== 'approved' ? 'Approve the outline first.' : todo + ' chapter(s) wait. Each takes about a minute and one AI call per step. Start with two or three and read them before making more.') + '</div>' +
+      (b.status === 'stopped' && b.error ? '<div class="small text-danger mt-1">' + esc(b.error) + '</div>' : b.status === 'finished' ? '<div class="small mt-1">Finished. Read the chapters marked Needs you.</div>' : '') + '</div>';
   }
   function unused() {
     var u = used(), rest = D.posts.filter(function (p) { return !u[p.id]; });
@@ -57,14 +73,14 @@
         (D.ai_ready ? '' : '<p class="text-danger">Add an AI key first: Settings, AI keys.</p>') + '<div><button type="button" class="btn btn-primary rounded-pill" data-a="propose"' + (D.ai_ready && D.posts.length ? '' : ' disabled') + '>Propose an outline</button></div></div>';
     }
     if (has) {
-      h += '<div class="card p-3 mb-3"><label class="small muted" for="ol-promise">Book promise</label><input id="ol-promise" class="form-control fw-semibold" dir="auto" data-f="promise" value="' + esc(D.promise) + '">' +
+      h += build() + '<div class="card p-3 mb-3"><label class="small muted" for="ol-promise">Book promise</label><input id="ol-promise" class="form-control fw-semibold" dir="auto" data-f="promise" value="' + esc(D.promise) + '">' +
         '<div class="d-flex gap-3 flex-wrap muted mt-2"><span><b>' + has + '</b> chapters</span><span>about <b>' + words.toLocaleString() + '</b> words of your posts</span><span><b>' + gaps + '</b> without a source</span><span>' + esc(D.type === 'story' ? 'Personal story' : 'Teaching guide') + '</span>' +
         (D.status === 'approved' ? '<span class="pill good">Approved</span>' : '') + '</div></div>' + D.chapters.map(chapter).join('') +
         '<h2 class="h6 mt-3">Not placed yet</h2><div class="card px-3 py-1 mb-3">' + unused() + '</div>' +
         '<div class="d-flex gap-2 flex-wrap align-items-center position-sticky bottom-0 bg-white border-top py-2"><span class="muted flex-grow-1" id="ol-note">' + esc(note) + '</span>' +
         '<button type="button" class="btn btn-outline-primary rounded-pill" data-a="propose"' + (D.status === 'proposing' || !D.ai_ready ? ' disabled' : '') + '>Propose again</button>' +
         '<button type="button" class="btn btn-primary rounded-pill" data-a="approve"' + (D.status === 'approved' ? ' disabled' : '') + '>Approve the outline</button></div>' +
-        (D.status === 'approved' ? '<div class="small muted mt-2">Approved. Making the chapters from this outline comes in the next step, so nothing more happens yet.</div>' : '');
+        (D.status === 'approved' ? '<div class="small muted mt-2">Approved. Choose how many chapters to make at the top of the page.</div>' : '');
     }
     body.innerHTML = h;
   }
@@ -87,6 +103,9 @@
       return;
     }
     if (a === 'approve') { clearTimeout(timer); api('PUT', urls.save, { promise: D.promise, chapters: C }).then(function (s) { if (!s.ok) { note = s.error; return draw(); } api('POST', urls.approve).then(function (r) { note = r.ok ? '' : r.error; if (r.ok) D.status = 'approved'; draw(); }); }); return; }
+    if (a === 'build') { api('POST', urls.build, { count: +document.getElementById('ol-n').value }).then(function (r) { note = r.ok ? '' : r.error; return load(); }); return; }
+    if (a === 'stop') { api('POST', urls.stop).then(load); return; }
+    if (a === 'retry') { api('POST', urls.rows + '/' + b.dataset.id + '/retry').then(load); return; }
     if (a === 'up') C.splice(i - 1, 0, C.splice(i, 1)[0]);
     else if (a === 'down') C.splice(i + 1, 0, C.splice(i, 1)[0]);
     else if (a === 'drop') C.splice(i, 1);

@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountTokenController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\BookBuildController;
 use App\Http\Controllers\BookChaptersController;
 use App\Http\Controllers\BookExportController;
 use App\Http\Controllers\BookMemoryController;
@@ -137,6 +138,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('books/outline/propose', [BookOutlineController::class, 'propose'])->middleware('throttle:6,1')->name('books.outline.propose');
     Route::put('books/outline', [BookOutlineController::class, 'save'])->name('books.outline.save');
     Route::post('books/outline/approve', [BookOutlineController::class, 'approve'])->name('books.outline.approve');
+    Route::post('books/outline/build', [BookBuildController::class, 'start'])->middleware('throttle:10,1')->name('books.build.start');
+    Route::post('books/outline/build/stop', [BookBuildController::class, 'stop'])->name('books.build.stop');
+    Route::post('books/outline/build/advance', [BookBuildController::class, 'advance'])->name('books.build.advance');
+    Route::post('books/outline/rows/{row}/retry', [BookBuildController::class, 'retry'])->name('books.build.retry');
     Route::get('books/memory', [BookMemoryController::class, 'index'])->name('books.memory');
     Route::post('books/memory/all', [BookMemoryController::class, 'all'])->middleware('throttle:6,1')->name('books.memory.all');
     Route::put('books/memory/{chapter}', [BookMemoryController::class, 'update'])->name('books.memory.update');
