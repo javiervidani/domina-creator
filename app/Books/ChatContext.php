@@ -22,7 +22,7 @@ class ChatContext
         $messages = [];
         foreach ($earlier->concat([$current]) as $i => $draft) {
             $messages[] = ['role' => 'user', 'content' => ($i === 0 ? "Source:\n<source>\n".SourceSet::text(SourceSet::ids($current->source_ids ?: (string) $source->id), self::strip($current))."\n</source>\n\nRequest: " : 'Request: ').$draft->prompt
-                .($draft->id === $current->id && ($plan = self::plan($current)) ? "\n\nApproved plan to follow:\n".$plan : '').($draft->id === $current->id ? Context::wrap(Context::forDraft($current)) : '')];
+                .($draft->id === $current->id && ($plan = self::plan($current)) ? "\n\nApproved plan to follow:\n".$plan : '').($draft->id === $current->id ? Context::wrap(Context::forDraft($current)).Retriever::wrap(Retriever::forRun($current)) : '')];
             if ($draft->id !== $current->id) {
                 $messages[] = ['role' => 'assistant', 'content' => (string) $draft->body];
             }

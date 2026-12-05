@@ -23,6 +23,9 @@ return [
     'outline_loose' => 200,       // single posts, title only
     'piece_words' => 200,         // size of a piece of a long text or transcript
     'piece_max' => 60,            // pieces kept of one source
+    'rag_top' => 6,               // passages from the whole archive added to a chapter made from the outline
+    'rag_threshold' => 0.35,      // how close a passage must be (0 to 1); below it nothing is added
+    'rag_chars' => 500,           // each passage is cut to this (every word is paid for in the plan and the draft)
     'outline_max_chapters' => 20,
     'outline_max_posts' => 30,    // posts joined into one planned chapter
     'daily_drafts' => 40,       // protects the creator's key
