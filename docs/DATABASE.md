@@ -81,5 +81,12 @@ Engine: PostgreSQL, one new database. Every creator has a private schema. Decisi
   connects. A creator's dumps on our storage are deleted at day 60. Needs `pg_dump` on the Plesk server.
 - Deleted data survives in older backups until they rotate out. State the retention in the privacy policy.
 
+## Book tables (creator schema)
+All in one migration, `2026_12_10_000001_create_book_tables.php`: `books`, `book_chapters`, `book_runs`, `book_run_steps`, `book_drafts`, `book_refinements`, `book_memory`, `book_chunks`, and for the next phases `book_outline` (planned chapters) and `book_sections` (paragraphs with their own id), both not used yet. A chapter is a `contents` row with `kind = article`; `contents.kind` is part of the content tables migration.
+`book_chunks` and `post_embeddings` hold embeddings and are not exported (rebuilt on demand).
+
+## Migration rule (owner, 2026-12-10)
+No migration that patches an earlier one. While a table is being designed, change its own migration. If a server already ran it, replace the group with one new migration that drops and creates the tables in their final shape (copying rows worth keeping, as `create_book_tables` does) and delete the old files. `creators:check` compares migrations by name, so deleted files are not "behind".
+
 ## Open items
 - Exact column lists. They are written step by step in `docs/steps/`.
