@@ -5,6 +5,7 @@
 <div class="ed-head mb-3">
     {{-- A chapter opened from the Books page goes back to the book, not to the Library. --}}
     @if (request('from') === 'books')<a href="{{ route('books') }}" class="btn btn-sm btn-outline-secondary rounded-pill ed-back">← Back to the book</a>
+    @elseif ($content->kind === 'article')<a href="{{ route('library', ['tab' => 'book']) }}" class="btn btn-sm btn-outline-secondary rounded-pill ed-back">← Library, Book</a>
     @else<a href="{{ route('library') }}" class="btn btn-sm btn-outline-secondary rounded-pill ed-back">← Library</a>@endif
     <div class="ed-title">
         {{-- A textarea so a long title wraps instead of being cut off; it grows with the text (see the script). --}}
