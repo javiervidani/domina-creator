@@ -118,7 +118,7 @@ class BooksController extends Controller
             $c = $contents[$ch->content_id] ?? null;
 
             return $c ? ['id' => $ch->id, 'title' => $c->title, 'words' => SourceProfile::countWords($c->master_text), 'gaps' => count(PromptBuilder::gaps($c->master_text)),
-                'source' => $ch->source_ids ? SourceSet::label(SourceSet::ids($ch->source_ids)) : ($ch->source_content_id ? 'CNT-'.$ch->source_content_id : null), 'edit' => route('content.show', $c)] : null;
+                'source' => $ch->source_ids ? SourceSet::label(SourceSet::ids($ch->source_ids)) : ($ch->source_content_id ? 'CNT-'.$ch->source_content_id : null), 'edit' => route('content.show', $c).'?from=books'] : null;
         })->filter()->values();
     }
 }
