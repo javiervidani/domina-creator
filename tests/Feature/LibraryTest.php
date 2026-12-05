@@ -69,6 +69,20 @@ class LibraryTest extends TestCase
         });
     }
 
+    public function test_posts_and_book_chapters_are_two_separate_tabs(): void
+    {
+        $this->inCreator(function () {
+            $this->seedPosts();
+            Content::create(['title' => 'Chapter one', 'master_text' => 'Chapter text', 'kind' => 'article', 'status' => 'draft']);
+
+            $this->assertSame(3, LibraryQuery::build([])->count()); // the default is the creator's own posts
+            $this->assertSame(3, LibraryQuery::build(['tab' => 'posts'])->count());
+            $this->assertSame(['Chapter one'], LibraryQuery::build(['tab' => 'book'])->pluck('title')->all());
+            $this->assertSame(1, LibraryQuery::build(['tab' => 'book', 'view' => 'drafts'])->count());
+            $this->assertSame(1, LibraryQuery::build(['tab' => 'posts', 'view' => 'drafts'])->count());
+        });
+    }
+
     public function test_combine_makes_a_draft_with_the_selected_items_as_ordered_parts(): void
     {
         $this->inCreator(function () {

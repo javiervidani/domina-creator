@@ -12,7 +12,8 @@ class LibraryQuery
 
     public static function build(array $f): Builder
     {
-        $q = Content::query()->with(['copies', 'tags'])->withCount('transcripts');
+        // Two goals, two tabs: Posts is the creator's own content, Book is what exists for the book (the chapters, kind article).
+        $q = Content::query()->with(['copies', 'tags'])->withCount('transcripts')->where('kind', ($f['tab'] ?? 'posts') === 'book' ? 'article' : 'post');
 
         if (($f['q'] ?? '') !== '') {
             $term = '%'.addcslashes($f['q'], '%_\\').'%';
@@ -24,9 +25,6 @@ class LibraryQuery
         $status = ($f['view'] ?? '') === 'drafts' ? 'draft' : ($f['status'] ?? '');
         if (in_array($status, self::STATUSES, true)) {
             $q->where('status', $status);
-        }
-        if (($f['view'] ?? '') === 'articles') {
-            $q->where('kind', 'article');
         }
         if (($f['view'] ?? '') === 'voice') {
             $q->where('my_voice', true);

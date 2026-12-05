@@ -4,10 +4,17 @@
 @php($platforms = ['instagram' => 'IG', 'youtube' => 'YT', 'telegram' => 'TG'])
 <div class="d-flex justify-content-between align-items-end mb-3">
     <div><h1 class="h3 mb-0">Library <a href="{{ route('recycle') }}" class="btn btn-sm btn-link text-muted">Recycle bin</a></h1>
-        <div class="text-muted small">Everything imported from your accounts. One ID per piece of content.</div></div>
+        <div class="text-muted small">{{ ($f['tab'] ?? 'posts') === 'book' ? 'The chapters of your book, made on the Books page. One ID per piece of content.' : 'Everything imported from your accounts, and the texts you wrote. One ID per piece of content.' }}</div></div>
+</div>
+
+@php($tab = $f['tab'])
+<div class="lib-tabs mb-3" role="tablist" aria-label="Library">
+    <a role="tab" aria-selected="{{ $tab === 'posts' ? 'true' : 'false' }}" class="lib-tab {{ $tab === 'posts' ? 'on' : '' }}" href="{{ route('library') }}"><b>Posts</b><span>My content, to edit and publish</span><i>{{ $postCount }}</i></a>
+    <a role="tab" aria-selected="{{ $tab === 'book' ? 'true' : 'false' }}" class="lib-tab {{ $tab === 'book' ? 'on' : '' }}" href="{{ route('library', ['tab' => 'book']) }}"><b>Book</b><span>Chapters made for the book</span><i>{{ $bookCount }}</i></a>
 </div>
 
 <form method="get" class="lib-filters mb-3">
+    <input type="hidden" name="tab" value="{{ $tab }}">
     <div class="input-group">
         <input name="q" value="{{ $f['q'] ?? '' }}" class="form-control" placeholder="Search titles and texts" dir="auto" aria-label="Search">
         <button class="btn btn-primary">Search</button>
@@ -26,11 +33,10 @@
             <label class="form-check-label" for="chg">Source changed</label></div>
     </div>
     <div class="chips">
-        <a class="chip {{ ($f['view'] ?? '') === 'review' ? 'on' : '' }}" href="{{ route('library', ['view' => 'review']) }}">Needs review</a>
-        <a class="chip {{ ($f['view'] ?? '') === 'drafts' ? 'on' : '' }}" href="{{ route('library', ['view' => 'drafts']) }}">Drafts @if ($draftCount > 0)<span class="badgex">{{ $draftCount }}</span>@endif</a>
-        <a class="chip {{ ($f['view'] ?? '') === 'voice' ? 'on' : '' }}" href="{{ route('library', ['view' => 'voice']) }}">My voice @if ($voiceCount > 0)<span class="badgex">{{ $voiceCount }}</span>@endif</a>
-        <a class="chip {{ ($f['view'] ?? '') === 'articles' ? 'on' : '' }}" href="{{ route('library', ['view' => 'articles']) }}">Articles</a>
-        <a class="chip" href="{{ route('library') }}">Clear</a>
+        @if ($tab === 'posts')<a class="chip {{ ($f['view'] ?? '') === 'review' ? 'on' : '' }}" href="{{ route('library', ['tab' => $tab, 'view' => 'review']) }}">Needs review</a>@endif
+        <a class="chip {{ ($f['view'] ?? '') === 'drafts' ? 'on' : '' }}" href="{{ route('library', ['tab' => $tab, 'view' => 'drafts']) }}">Drafts @if ($draftCount > 0)<span class="badgex">{{ $draftCount }}</span>@endif</a>
+        @if ($tab === 'posts')<a class="chip {{ ($f['view'] ?? '') === 'voice' ? 'on' : '' }}" href="{{ route('library', ['tab' => $tab, 'view' => 'voice']) }}">My voice @if ($voiceCount > 0)<span class="badgex">{{ $voiceCount }}</span>@endif</a>@endif
+        <a class="chip" href="{{ route('library', ['tab' => $tab]) }}">Clear</a>
     </div>
 </form>
 
